@@ -18,6 +18,7 @@ export default function WorkProject({ profile }: { profile: Profile }) {
   const [monthProjects, setMonthProjects] = useState<Project[]>([]);
   const [linkedMonthIds, setLinkedMonthIds] = useState<string[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
+  const [taskTitles, setTaskTitles] = useState<Record<string, string>>({});
   const [activity, setActivity] = useState<Activity[]>([]);
   const [error, setError] = useState('');
   const [showTask, setShowTask] = useState<false | Task | 'new'>(false);
@@ -29,13 +30,12 @@ export default function WorkProject({ profile }: { profile: Profile }) {
   async function load() {
     if (!id) return;
     try {
-      const [{ data: p }, allTasks, profs, months, { data: links }, { data: cmts }] = await Promise.all([
+      const [{ data: p }, allTasks, profs, months, { data: links }] = await Promise.all([
         supabase.from('projects').select('*').eq('id', id).single(),
         listTasks(),
         listProfiles(),
         listProjects('month'),
         supabase.from('project_months').select('month_project_id').eq('project_id', id),
-        supabase.from('comments').select('*, author:profiles(id,name)').eq('project_id', id).is('deleted_at', null).order('created_at', { ascending: false }),
       ]);
       const proj = p as Project;
       setProject(proj);
@@ -44,11 +44,19 @@ export default function WorkProject({ profile }: { profile: Profile }) {
       setPeople(profs.filter((x) => x.status === 'active'));
       setMonthProjects(months);
       setLinkedMonthIds((links ?? []).map((l) => l.month_project_id));
-      setComments((cmts ?? []) as Comment[]);
-      const ids = [id, ...ptasks.map((t) => t.id)];
+      // include soft-deleted tasks so their history and the delete entry stay visible
+      const { data: allTaskIds } = await supabase.from('tasks').select('id, title').eq('work_project_id', id);
+      const ids = [id, ...(allTaskIds ?? []).map((t) => t.id)];
+      setTaskTitles(Object.fromEntries((allTaskIds ?? []).map((t) => [t.id, t.title])));
       const { data: acts } = await supabase.from('activities').select('*, actor:profiles(id,name)')
         .in('entity_id', ids).order('created_at', { ascending: false }).limit(50);
       setActivity((acts ?? []) as Activity[]);
+      const taskIds = (allTaskIds ?? []).map((t) => t.id);
+      const cq = supabase.from('comments').select('*, author:profiles(id,name)').is('deleted_at', null).order('created_at', { ascending: false });
+      const { data: cmts } = await (taskIds.length > 0
+        ? cq.or(`project_id.eq.${id},task_id.in.(${taskIds.join(',')})`)
+        : cq.eq('project_id', id));
+      setComments((cmts ?? []) as Comment[]);
     } catch (e) { setError(errMsg(e)); }
   }
   useEffect(() => { load(); }, [id]);
@@ -147,7 +155,10 @@ export default function WorkProject({ profile }: { profile: Profile }) {
       <h2>Comments</h2>
       {comments.map((c) => (
         <div key={c.id} className="card mb" style={{ padding: 10 }}>
-          <div className="small muted">{c.author?.name ?? '—'} · {fmtDateTime(c.created_at)}</div>
+          <div className="small muted">
+            {c.author?.name ?? '—'} · {fmtDateTime(c.created_at)}
+            {c.task_id ? ` · on task "${taskTitles[c.task_id] ?? 'deleted task'}"` : ''}
+          </div>
           <div>{c.body}</div>
         </div>
       ))}
@@ -164,7 +175,9 @@ export default function WorkProject({ profile }: { profile: Profile }) {
               <span className="muted">{fmtDateTime(a.created_at)}</span>{' — '}
               <strong>{a.actor?.name ?? 'System'}</strong>{' '}
               {a.change_type === 'create' ? 'created' : a.change_type === 'delete' ? 'deleted' : 'updated'}{' '}
-              {a.entity_type} <ActivityDiff a={a} />
+              {a.entity_type === 'tasks' ? 'task' : a.entity_type === 'projects' ? 'project' : a.entity_type}
+              {a.entity_type === 'tasks' && taskTitles[a.entity_id] ? ` "${taskTitles[a.entity_id]}"` : ''}
+              {' '}<ActivityDiff a={a} people={people} months={monthProjects} />
             </div>
           ))}
         </div>
@@ -187,12 +200,25 @@ export default function WorkProject({ profile }: { profile: Profile }) {
   );
 }
 
-function ActivityDiff({ a }: { a: Activity }) {
+function ActivityDiff({ a, people, months }: { a: Activity; people: Profile[]; months: Project[] }) {
   if (a.change_type !== 'update' || !a.before || !a.after) return null;
   const keys = ['title', 'name', 'status', 'assignee_id', 'planned_start', 'planned_due', 'actual_start', 'actual_due', 'notes', 'priority', 'stage', 'goal', 'start_date', 'end_date', 'month_project_id'];
   const changes = keys.filter((k) => JSON.stringify(a.before![k]) !== JSON.stringify(a.after![k]));
   if (changes.length === 0) return null;
-  return <span className="muted">({changes.map((k) => `${k}: ${String(a.before![k] ?? '—')} → ${String(a.after![k] ?? '—')}`).join(', ')})</span>;
+  const person = (id: unknown) => (typeof id === 'string' ? people.find((p) => p.id === id)?.name ?? 'someone' : '—');
+  const month = (id: unknown) => {
+    if (typeof id !== 'string') return '—';
+    const m = months.find((x) => x.id === id);
+    return m ? `${MONTH_NAMES[(m.month ?? 1) - 1]} ${m.year_plan?.year ?? ''}` : 'a month';
+  };
+  const fmt = (k: string, v: unknown) => {
+    if (v == null || v === '') return '—';
+    if (k === 'assignee_id') return person(v);
+    if (k === 'month_project_id') return month(v);
+    return String(v);
+  };
+  const label = (k: string) => (k === 'assignee_id' ? 'assignee' : k === 'month_project_id' ? 'month' : k.replace(/_/g, ' '));
+  return <span className="muted">({changes.map((k) => `${label(k)}: ${fmt(k, a.before![k])} → ${fmt(k, a.after![k])}`).join(', ')})</span>;
 }
 
 export function ReopenButton({ task, onDone }: { task: Task; onDone: () => void }) {
@@ -310,6 +336,7 @@ function EditProjectModal({ project, onClose, onSaved }: { project: Project; onC
       </div>
       {error && <div className="error-box">{error}</div>}
       <button className="primary mt" style={{ width: '100%' }} onClick={async () => {
+        if (start && end && end < start) { setError('End date cannot be before the start date.'); return; }
         const { error } = await supabase.from('projects').update({
           name: name.trim(), goal: goal.trim() || null, status,
           start_date: start || null, end_date: end || null,
@@ -359,6 +386,7 @@ export function TaskModal({ profile, project, task, people, monthProjects, linke
     setBusy(true); setError('');
     try {
       if (!monthId) throw new Error('Link the project to a month first (Linked months).');
+      if (pStart && pDue && pStart > pDue) throw new Error('Planned start cannot be after planned delivery.');
       const payload = {
         title: title.trim(), stage: stage || null,
         assignee_id: assignee || null,

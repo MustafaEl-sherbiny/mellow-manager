@@ -166,6 +166,9 @@ function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
 }) {
   const [busy, setBusy] = useState(false);
   async function update(patch: Partial<Task>) {
+    const ns = patch.planned_start !== undefined ? patch.planned_start : task.planned_start;
+    const nd = patch.planned_due !== undefined ? patch.planned_due : task.planned_due;
+    if (ns && nd && ns > nd) { alert('Planned start cannot be after planned delivery.'); onChanged(); return; }
     setBusy(true);
     await supabase.from('tasks').update(patch).eq('id', task.id);
     setBusy(false);
@@ -225,6 +228,7 @@ function NewPlanRow({ month, stage, openWork, onClose, onSaved }: {
 
   async function save() {
     if (!projectId) { setError('Choose a work project first. If it does not exist, create it from Projects (manager only).'); return; }
+    if (pStart && pDue && pStart > pDue) { setError('Planned start cannot be after planned delivery.'); return; }
     setBusy(true); setError('');
     const proj = openWork.find((p) => p.id === projectId);
     const { error } = await supabase.from('tasks').insert({

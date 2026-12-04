@@ -35,18 +35,22 @@ export default function App() {
       if (!session) { if (alive) setGate({ kind: 'anon' }); return; }
       const profile = await getMyProfile();
       if (!alive) return;
-      if (!profile) { setGate({ kind: 'waiting' }); return; }
-      if (profile.status === 'pending') setGate({ kind: 'waiting' });
-      else if (profile.status === 'rejected') setGate({ kind: 'rejected' });
-      else if (profile.status === 'suspended' || profile.status === 'cancelled') setGate({ kind: 'blocked', status: profile.status });
+      if (!profile) { setGate((p) => (p.kind === 'waiting' ? p : { kind: 'waiting' })); return; }
+      if (profile.status === 'pending') setGate((p) => (p.kind === 'waiting' ? p : { kind: 'waiting' }));
+      else if (profile.status === 'rejected') setGate((p) => (p.kind === 'rejected' ? p : { kind: 'rejected' }));
+      else if (profile.status === 'suspended' || profile.status === 'cancelled') setGate((p) => (p.kind === 'blocked' && p.status === profile.status ? p : { kind: 'blocked', status: profile.status }));
       else {
-        setGate({ kind: 'ready', profile });
+        setGate((p) => (p.kind === 'ready' && p.profile.status === profile.status && p.profile.role === profile.role ? p : { kind: 'ready', profile }));
         supabase.rpc('touch_signin').then(() => undefined);
       }
     }
     load();
     const { data: sub } = supabase.auth.onAuthStateChange(() => { load(); });
-    return () => { alive = false; sub.subscription.unsubscribe(); };
+    // Re-check the account status while the app is open (e.g. manager suspends the account)
+    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = setInterval(load, 30000);
+    return () => { alive = false; sub.subscription.unsubscribe(); document.removeEventListener('visibilitychange', onVisible); clearInterval(timer); };
   }, []);
 
   if (gate.kind === 'loading') {
@@ -87,7 +91,7 @@ export default function App() {
         <div className="card" style={{ textAlign: 'center' }}>
           <h2>Account {gate.status}</h2>
           <p className="muted">This account is {gate.status}. Contact the manager.</p>
-          <button onClick={() => supabase.auth.signOut()}>Log out</button>
+          <button className="primary" onClick={() => supabase.auth.signOut()}>Log out</button>
         </div>
       </div>
     );

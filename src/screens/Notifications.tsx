@@ -43,7 +43,13 @@ export default function Notifications({ profile }: { profile: Profile }) {
       setSettings(Object.fromEntries(CHANNEL_SETTINGS.map((c) => [c.key, s[c.key] !== false])));
     } catch (e) { setError(errMsg(e)); }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    const ch = supabase.channel('notif-list')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => { load(); })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, []);
 
   async function markRead(n: AppNotification) {
     if (n.read_at) return;
@@ -86,7 +92,7 @@ export default function Notifications({ profile }: { profile: Profile }) {
             <div key={n.id} className={`notif ${n.read_at ? 'read' : 'unread'}`} onClick={() => markRead(n)} style={{ cursor: 'pointer' }}>
               <span className="dot" />
               <div className="grow">
-                <div>{LABELS[n.type] ?? n.type}{typeof n.payload?.title === 'string' ? `: ${n.payload.title}` : ''}</div>
+                <div>{LABELS[n.type] ?? n.type}{typeof n.payload?.result === 'string' ? `: ${n.payload.result}` : ''}{typeof n.payload?.title === 'string' ? `: ${n.payload.title}` : ''}</div>
                 <div className="small muted">
                   {typeof n.payload?.name === 'string' ? `${n.payload.name} · ` : ''}
                   {typeof n.payload?.email === 'string' ? `${n.payload.email} · ` : ''}

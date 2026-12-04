@@ -108,6 +108,7 @@ export function CreateProjectModal({ profile, onClose, onCreated }: { profile: P
     e.preventDefault();
     setBusy(true); setError('');
     try {
+      if (start && end && end < start) throw new Error('End date cannot be before the start date.');
       const { data, error } = await supabase.from('projects').insert({
         type: 'work',
         name: name.trim(),
