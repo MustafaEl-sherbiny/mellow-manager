@@ -5,6 +5,7 @@ import { listTasks, getCompanySettings, errMsg, isLate } from '../lib/api';
 import { cairoToday, weekDays } from '../lib/dates';
 import { sortOverdueFirst, TaskRow, EmptyNote } from '../components/ui';
 import type { Profile, Task } from '../lib/types';
+import { useLiveReload } from '../lib/useLive';
 
 // My Work: the account's tasks in overdue / today / this week / later,
 // with Mark done on each.
@@ -22,6 +23,7 @@ export default function MyWork({ profile }: { profile: Profile }) {
     } catch (e) { setError(errMsg(e)); }
   }
   useEffect(() => { load(); }, []);
+  useLiveReload(load);
 
   const today = cairoToday();
   const days = weekDays(today, weekStart);

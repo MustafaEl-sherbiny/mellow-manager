@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { listTasks, errMsg, isLate, overdueDays } from '../lib/api';
 import { TaskRow, EmptyNote } from '../components/ui';
 import type { Profile, Task } from '../lib/types';
+import { useLiveReload } from '../lib/useLive';
 
 // Overdue: every task past its planned delivery and not done, oldest first,
 // with days late and the assignee.
@@ -11,9 +12,11 @@ export default function Overdue({ profile }: { profile: Profile }) {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  useEffect(() => {
-    listTasks().then(setTasks).catch((e) => setError(errMsg(e)));
-  }, []);
+  async function load() {
+    try { setTasks(await listTasks()); } catch (e) { setError(errMsg(e)); }
+  }
+  useEffect(() => { load(); }, []);
+  useLiveReload(load);
 
   const late = tasks.filter(isLate).sort((a, b) => (a.planned_due! < b.planned_due! ? -1 : 1));
 

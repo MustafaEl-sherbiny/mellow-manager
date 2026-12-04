@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { listTasks, getCompanySettings, errMsg } from '../lib/api';
 import { cairoToday, weekDays, fmtDate } from '../lib/dates';
 import { sortOverdueFirst, TaskRow, EmptyNote } from '../components/ui';
+import { useLiveReload } from '../lib/useLive';
 import type { Profile, Task } from '../lib/types';
 
 // Week: the current week's tasks across all accounts, overdue first.
@@ -13,14 +14,14 @@ export default function Week({ profile }: { profile: Profile }) {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const [t, s] = await Promise.all([listTasks(), getCompanySettings()]);
-        setTasks(t); setWeekStart(s.week_start);
-      } catch (e) { setError(errMsg(e)); }
-    })();
-  }, []);
+  async function load() {
+    try {
+      const [t, s] = await Promise.all([listTasks(), getCompanySettings()]);
+      setTasks(t); setWeekStart(s.week_start);
+    } catch (e) { setError(errMsg(e)); }
+  }
+  useEffect(() => { load(); }, []);
+  useLiveReload(load);
 
   const days = useMemo(() => weekDays(cairoToday(), weekStart), [weekStart]);
   const start = days[0], end = days[6];
@@ -49,7 +50,7 @@ export default function Week({ profile }: { profile: Profile }) {
           {days.map((d) => (
             <div key={d}>
               <h3>{fmtDate(d)}</h3>
-              {weekTasks.filter((t) => t.planned_due === d).map((t) => (
+              {weekTasks.filter((t) => t.planned_due === d && !(t.planned_due < cairoToday())).map((t) => (
                 <TaskRow key={t.id} task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />
               ))}
             </div>

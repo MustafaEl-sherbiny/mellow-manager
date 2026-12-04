@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime } from '../lib/dates';
 import { ProjectStatusBadge, TaskStatusBadge, LateBadge, Progress, Modal, EmptyNote, TaskDates } from '../components/ui';
 import type { Profile, Project, Task, Comment, Activity, Priority, TaskStatus } from '../lib/types';
 import { STAGES, PRIORITIES, PROJECT_STATUSES, MONTH_NAMES } from '../lib/types';
+import { useLiveReload } from '../lib/useLive';
 
 export default function WorkProject({ profile }: { profile: Profile }) {
   const { id } = useParams();
@@ -60,6 +61,7 @@ export default function WorkProject({ profile }: { profile: Profile }) {
     } catch (e) { setError(errMsg(e)); }
   }
   useEffect(() => { load(); }, [id]);
+  useLiveReload(load);
 
   const stageOrder = useMemo(() => project?.content_type ? STAGES[project.content_type] : [], [project]);
 

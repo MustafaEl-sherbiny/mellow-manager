@@ -6,6 +6,7 @@ import { fmtDate } from '../lib/dates';
 import { ProjectStatusBadge, Progress, Modal, EmptyNote } from '../components/ui';
 import type { Profile, Project, Task, ContentType, ProjectStatus, ProjectType } from '../lib/types';
 import { PROJECT_STATUSES } from '../lib/types';
+import { useLiveReload } from '../lib/useLive';
 
 export default function Projects({ profile }: { profile: Profile }) {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -26,6 +27,7 @@ export default function Projects({ profile }: { profile: Profile }) {
     } catch (e) { setError(errMsg(e)); }
   }
   useEffect(() => { load(); }, []);
+  useLiveReload(load);
 
   const byProject = useMemo(() => {
     const m = new Map<string, Task[]>();

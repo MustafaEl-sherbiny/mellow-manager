@@ -6,6 +6,7 @@ import { fmtDate } from '../lib/dates';
 import { TaskStatusBadge, LateBadge, EmptyNote, Modal } from '../components/ui';
 import type { Profile, Project, Task, YearPlan, ContentType } from '../lib/types';
 import { STAGES, CONTENT_BLOCKS, MONTH_NAMES } from '../lib/types';
+import { useLiveReload } from '../lib/useLive';
 
 // Year Plans: each year named after itself, 12 independent months in the sheet's
 // division (content type -> stages -> one row per work). Rows ARE tasks: editing
@@ -41,6 +42,7 @@ export default function YearPlans({ profile }: { profile: Profile }) {
     } catch (e) { setError(errMsg(e)); }
   }
   useEffect(() => { load(); }, []);
+  useLiveReload(load);
 
   const planMonths = useMemo(() => months
     .filter((m) => m.year_plan_id === openPlan?.id)

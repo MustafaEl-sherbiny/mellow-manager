@@ -6,6 +6,7 @@ import { fmtDate } from '../lib/dates';
 import { ProjectStatusBadge, Progress, EmptyNote, TaskRow, Modal } from '../components/ui';
 import type { Profile, Project, Task } from '../lib/types';
 import { MONTH_NAMES, PROJECT_STATUSES } from '../lib/types';
+import { useLiveReload } from '../lib/useLive';
 
 // Month project: what ships and what starts this month, across all projects,
 // with the linked work projects.
@@ -33,6 +34,7 @@ export default function MonthProject({ profile }: { profile: Profile }) {
     } catch (e) { setError(errMsg(e)); }
   }
   useEffect(() => { load(); }, [id]);
+  useLiveReload(load);
 
   const shipping = useMemo(() => tasks.filter((t) => t.status !== 'Done'), [tasks]);
   const doneTasks = useMemo(() => tasks.filter((t) => t.status === 'Done'), [tasks]);

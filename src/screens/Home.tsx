@@ -6,6 +6,7 @@ import { cairoToday, fmtDateTime, dayDiff } from '../lib/dates';
 import { TaskRow, EmptyNote } from '../components/ui';
 import type { Profile, Project, Task } from '../lib/types';
 import { MONTH_NAMES } from '../lib/types';
+import { useLiveReload } from '../lib/useLive';
 
 export default function Home({ profile }: { profile: Profile }) {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -29,6 +30,7 @@ export default function Home({ profile }: { profile: Profile }) {
     } catch (e) { setError(errMsg(e)); }
   }
   useEffect(() => { load(); }, []);
+  useLiveReload(load);
 
   const monthTasks = monthProject ? tasks.filter((t) => t.month_project_id === monthProject.id) : [];
   const monthProjectIds = new Set(monthTasks.map((t) => t.work_project_id).filter(Boolean));
