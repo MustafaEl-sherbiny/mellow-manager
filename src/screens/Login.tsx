@@ -22,6 +22,17 @@ export default function Login() {
   useEffect(() => {
     listJobTitles().then(setTitles);
     listResponsibilities().then(setRespList);
+    // Expired or already-used sign-in links come back with an error in the URL hash
+    const h = window.location.hash;
+    if (h.includes('error=')) {
+      const desc = new URLSearchParams(h.slice(1)).get('error_description') || '';
+      setError(
+        /expired|invalid|used/i.test(desc)
+          ? 'This sign-in link has expired or was already used. Request a new one below.'
+          : 'This sign-in link did not work. Request a new one below.'
+      );
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
   }, []);
 
   const isBoard = titles.find((t) => t.id === titleId)?.name === 'Board member';
