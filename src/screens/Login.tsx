@@ -4,7 +4,7 @@ import { listJobTitles, listResponsibilities, errMsg } from '../lib/api';
 import type { JobTitle, Responsibility } from '../lib/types';
 
 type Mode = 'login' | 'create';
-type Step = 'form' | 'code';
+type Step = 'form' | 'sent';
 
 export default function Login() {
   const [mode, setMode] = useState<Mode>('login');
@@ -16,10 +16,8 @@ export default function Login() {
   const [titles, setTitles] = useState<JobTitle[]>([]);
   const [respList, setRespList] = useState<Responsibility[]>([]);
   const [resp, setResp] = useState<string[]>([]);
-  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
 
   useEffect(() => {
     listJobTitles().then(setTitles);
@@ -28,9 +26,9 @@ export default function Login() {
 
   const isBoard = titles.find((t) => t.id === titleId)?.name === 'Board member';
 
-  async function sendCode(e: React.FormEvent) {
+  async function sendLink(e: React.FormEvent) {
     e.preventDefault();
-    setError(''); setInfo('');
+    setError('');
     if (mode === 'create') {
       if (!name.trim()) return setError('Please enter your name.');
       if (!titleId) return setError('Please choose your job title.');
@@ -38,29 +36,15 @@ export default function Login() {
     }
     setBusy(true);
     try {
+      const redirectTo = window.location.origin + import.meta.env.BASE_URL;
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim(),
         options: mode === 'create'
-          ? { shouldCreateUser: true, data: { name: name.trim(), job_title_id: titleId, responsibilities: isBoard ? resp : [] } }
-          : { shouldCreateUser: false },
+          ? { shouldCreateUser: true, emailRedirectTo: redirectTo, data: { name: name.trim(), job_title_id: titleId, responsibilities: isBoard ? resp : [] } }
+          : { shouldCreateUser: false, emailRedirectTo: redirectTo },
       });
       if (error) throw error;
-      setInfo('We sent a 6-digit code to your email. Enter it below.');
-      setStep('code');
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true); setError('');
-    try {
-      const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
-      if (error) throw error;
-      // App picks up the new session and routes onward.
+      setStep('sent');
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -78,7 +62,7 @@ export default function Login() {
               <button className={mode === 'login' ? 'primary grow' : 'grow'} onClick={() => setMode('login')}>Log in</button>
               <button className={mode === 'create' ? 'primary grow' : 'grow'} onClick={() => setMode('create')}>Create account</button>
             </div>
-            <form onSubmit={sendCode}>
+            <form onSubmit={sendLink}>
               {mode === 'create' && (
                 <>
                   <label>Name</label>
@@ -118,19 +102,19 @@ export default function Login() {
               )}
               {error && <div className="error-box">{error}</div>}
               <button className="primary mt" style={{ width: '100%' }} disabled={busy}>
-                {busy ? 'Sending…' : mode === 'create' ? 'Create account' : 'Send login code'}
+                {busy ? 'Sending…' : mode === 'create' ? 'Create account' : 'Send login link'}
               </button>
             </form>
           </>
         ) : (
-          <form onSubmit={verify}>
-            <p className="muted small">{info}</p>
-            <label>6-digit code</label>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" inputMode="numeric" autoFocus />
+          <div>
+            <p className="muted small">
+              We sent a sign-in link to <strong>{email.trim()}</strong>. Open it from your email to continue.
+              No password needed.
+            </p>
             {error && <div className="error-box">{error}</div>}
-            <button className="primary mt" style={{ width: '100%' }} disabled={busy}>{busy ? 'Checking…' : 'Log in'}</button>
-            <button type="button" className="mt" style={{ width: '100%' }} onClick={() => { setStep('form'); setCode(''); }}>Back</button>
-          </form>
+            <button type="button" className="mt" style={{ width: '100%' }} onClick={() => setStep('form')}>Back</button>
+          </div>
         )}
       </div>
     </div>
