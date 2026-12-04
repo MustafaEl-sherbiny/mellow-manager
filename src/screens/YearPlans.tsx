@@ -1,0 +1,263 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { listProjects, listTasks, errMsg, delayDays, projectedFinish, isLate } from '../lib/api';
+import { fmtDate } from '../lib/dates';
+import { TaskStatusBadge, LateBadge, EmptyNote, Modal } from '../components/ui';
+import type { Profile, Project, Task, YearPlan, ContentType } from '../lib/types';
+import { STAGES, CONTENT_BLOCKS, MONTH_NAMES } from '../lib/types';
+
+// Year Plans: each year named after itself, 12 independent months in the sheet's
+// division (content type -> stages -> one row per work). Rows ARE tasks: editing
+// here edits the task, and rows appear as tasks on the linked work project.
+// Only the manager edits; everyone else reads. The project is chosen from a
+// dropdown of open work projects (not Completed / not Cancelled), never typed.
+
+export default function YearPlans({ profile }: { profile: Profile }) {
+  const [plans, setPlans] = useState<YearPlan[]>([]);
+  const [openPlan, setOpenPlan] = useState<YearPlan | null>(null);
+  const [months, setMonths] = useState<Project[]>([]);
+  const [workProjects, setWorkProjects] = useState<Project[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [error, setError] = useState('');
+  const [showAddYear, setShowAddYear] = useState(false);
+  const navigate = useNavigate();
+  const isAdmin = profile.role === 'admin';
+
+  async function load() {
+    try {
+      const [{ data: yp }, mp, wp, t] = await Promise.all([
+        supabase.from('year_plans').select('*').is('deleted_at', null).order('year'),
+        listProjects('month'), listProjects('work'), listTasks(),
+      ]);
+      setPlans((yp ?? []) as YearPlan[]);
+      setMonths(mp); setWorkProjects(wp); setTasks(t);
+      if (!openPlan && yp && yp.length > 0) {
+        const cur = (yp as YearPlan[]).find((p) => p.year === new Date().getFullYear()) ?? (yp as YearPlan[])[0];
+        setOpenPlan(cur);
+      } else if (openPlan) {
+        setOpenPlan((yp as YearPlan[]).find((p) => p.id === openPlan.id) ?? null);
+      }
+    } catch (e) { setError(errMsg(e)); }
+  }
+  useEffect(() => { load(); }, []);
+
+  const planMonths = useMemo(() => months
+    .filter((m) => m.year_plan_id === openPlan?.id)
+    .sort((a, b) => (a.month ?? 0) - (b.month ?? 0)), [months, openPlan]);
+
+  const openWork = workProjects.filter((p) => p.status !== 'Completed' && p.status !== 'Cancelled');
+
+  return (
+    <div>
+      <div className="row">
+        <h1 className="grow">Year Plans</h1>
+        {isAdmin && <button className="primary" onClick={() => setShowAddYear(true)}>Add year</button>}
+      </div>
+      {error && <div className="error-box">{error}</div>}
+
+      <div className="row mb">
+        {plans.map((p) => (
+          <button key={p.id} className={openPlan?.id === p.id ? 'primary' : ''} onClick={() => setOpenPlan(p)}>
+            {p.name}
+          </button>
+        ))}
+      </div>
+
+      {openPlan && planMonths.map((m) => (
+        <MonthBlock
+          key={m.id} month={m} isAdmin={isAdmin}
+          tasks={tasks.filter((t) => t.month_project_id === m.id)}
+          openWork={openWork}
+          navigate={navigate}
+          onChanged={load}
+        />
+      ))}
+
+      {showAddYear && (
+        <Modal title="Add year" onClose={() => setShowAddYear(false)}>
+          <AddYearForm plans={plans} onDone={() => { setShowAddYear(false); load(); }} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function AddYearForm({ plans, onDone }: { plans: YearPlan[]; onDone: () => void }) {
+  const maxYear = Math.max(...plans.map((p) => p.year), 0);
+  const nextYear = maxYear + 1;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <div>
+      <p>Only the next year in order can be added: <strong>{nextYear} Plan</strong>.</p>
+      {error && <div className="error-box">{error}</div>}
+      <button className="primary" disabled={busy} style={{ width: '100%' }} onClick={async () => {
+        setBusy(true); setError('');
+        const { error } = await supabase.from('year_plans').insert({ year: nextYear, name: `${nextYear} Plan` });
+        setBusy(false);
+        if (error) setError(error.message); else onDone();
+      }}>Add {nextYear} Plan</button>
+    </div>
+  );
+}
+
+function MonthBlock({ month, tasks, openWork, isAdmin, navigate, onChanged }: {
+  month: Project; tasks: Task[]; openWork: Project[]; isAdmin: boolean;
+  navigate: ReturnType<typeof useNavigate>; onChanged: () => void;
+}) {
+  return (
+    <div className="card mb">
+      <div className="row">
+        <h2 className="grow" style={{ margin: 0 }}>
+          {MONTH_NAMES[(month.month ?? 1) - 1]} {month.year_plan?.year ?? ''}
+        </h2>
+        <button className="small" onClick={() => navigate(`/months/${month.id}`)}>Open month</button>
+      </div>
+      {CONTENT_BLOCKS.map((block) => (
+        <div key={block.type} className="planblock mt">
+          <header>{block.label}</header>
+          {STAGES[block.type].map((stage) => (
+            <StageRows
+              key={stage} month={month} block={block.type} stage={stage}
+              rows={tasks.filter((t) => t.stage === stage && t.work_project?.content_type === block.type)}
+              openWork={openWork.filter((p) => p.content_type === block.type)}
+              isAdmin={isAdmin} navigate={navigate} onChanged={onChanged}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StageRows({ month, block, stage, rows, openWork, isAdmin, navigate, onChanged }: {
+  month: Project; block: ContentType; stage: string; rows: Task[]; openWork: Project[];
+  isAdmin: boolean; navigate: ReturnType<typeof useNavigate>; onChanged: () => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="planstage">
+      <header>{stage}</header>
+      {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>—</div>}
+      {rows.map((t) => (
+        <PlanRow key={t.id} task={t} openWork={openWork} isAdmin={isAdmin} navigate={navigate} onChanged={onChanged} />
+      ))}
+      {isAdmin && !adding && (
+        <div style={{ padding: '4px 12px' }}>
+          <button className="small" onClick={() => setAdding(true)}>+ Add</button>
+        </div>
+      )}
+      {adding && (
+        <NewPlanRow month={month} stage={stage} openWork={openWork}
+          onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onChanged(); }} />
+      )}
+    </div>
+  );
+}
+
+function projectOptions(openWork: Project[]) {
+  return openWork.map((p) => <option key={p.id} value={p.id}>{p.name}</option>);
+}
+
+function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
+  task: Task; openWork: Project[]; isAdmin: boolean;
+  navigate: ReturnType<typeof useNavigate>; onChanged: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  async function update(patch: Partial<Task>) {
+    setBusy(true);
+    await supabase.from('tasks').update(patch).eq('id', task.id);
+    setBusy(false);
+    onChanged();
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="planrow">
+        <span><button className="small" style={{ border: 'none', padding: 0, fontWeight: 600 }} onClick={() => task.work_project_id && navigate(`/projects/${task.work_project_id}`)}>{task.work_project?.name ?? task.title}</button></span>
+        <span className="small">{fmtDate(task.planned_start)}</span>
+        <span className="small">{fmtDate(task.planned_due)}</span>
+        <span className="small">{fmtDate(task.actual_start)}</span>
+        <span className="small">{fmtDate(task.actual_due)}</span>
+        <span><TaskStatusBadge status={task.status} /> <LateBadge task={task} /></span>
+        <span className="small">{delayDays(task) > 0 ? `${delayDays(task)}d` : ''}</span>
+        <span className="small muted">{task.notes ?? ''} {projectedFinish(task) ? `· due ${fmtDate(projectedFinish(task))}` : ''}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="planrow" style={busy ? { opacity: 0.6 } : undefined}>
+      <select value={task.work_project_id ?? ''} onChange={(e) => update({ work_project_id: e.target.value })}>
+        <option value="">Choose project…</option>
+        {task.work_project_id && !openWork.some((p) => p.id === task.work_project_id) && (
+          <option value={task.work_project_id}>{task.work_project?.name ?? '(closed project)'}</option>
+        )}
+        {projectOptions(openWork)}
+      </select>
+      <input type="date" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} />
+      <input type="date" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} />
+      <input type="date" value={task.actual_start ?? ''} onChange={(e) => update({ actual_start: e.target.value || null })} />
+      <input type="date" value={task.actual_due ?? ''} onChange={(e) => update({ actual_due: e.target.value || null })} />
+      <span><TaskStatusBadge status={task.status} /> {isLate(task) && <LateBadge task={task} />}</span>
+      <span className="small">{delayDays(task) > 0 ? `${delayDays(task)}d` : ''}</span>
+      <span className="row" style={{ gap: 4 }}>
+        <input value={task.notes ?? ''} placeholder="Notes" onChange={(e) => update({ notes: e.target.value || null })} />
+        <button className="small danger" title="Remove row" onClick={async () => {
+          if (!confirm('Remove this plan row (the task is deleted)?')) return;
+          await supabase.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', task.id);
+          onChanged();
+        }}>✕</button>
+      </span>
+    </div>
+  );
+}
+
+function NewPlanRow({ month, stage, openWork, onClose, onSaved }: {
+  month: Project; stage: string; openWork: Project[]; onClose: () => void; onSaved: () => void;
+}) {
+  const [projectId, setProjectId] = useState('');
+  const [pStart, setPStart] = useState('');
+  const [pDue, setPDue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save() {
+    if (!projectId) { setError('Choose a work project first. If it does not exist, create it from Projects (manager only).'); return; }
+    setBusy(true); setError('');
+    const proj = openWork.find((p) => p.id === projectId);
+    const { error } = await supabase.from('tasks').insert({
+      title: `${proj?.name ?? ''} — ${stage}`,
+      stage,
+      work_project_id: projectId,
+      month_project_id: month.id,
+      planned_start: pStart || null,
+      planned_due: pDue || null,
+      status: 'Idea',
+    });
+    if (error) { setError(error.message); setBusy(false); return; }
+    // make sure the work project is linked to this month
+    await supabase.from('project_months').upsert({ project_id: projectId, month_project_id: month.id });
+    onSaved();
+  }
+
+  return (
+    <div className="planrow" style={{ background: 'var(--color-info-bg)' }}>
+      <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+        <option value="">Choose project…</option>
+        {projectOptions(openWork)}
+      </select>
+      <input type="date" value={pStart} onChange={(e) => setPStart(e.target.value)} />
+      <input type="date" value={pDue} onChange={(e) => setPDue(e.target.value)} />
+      <span />
+      <span />
+      <span className="small muted">{error || ' '}</span>
+      <span />
+      <span className="row" style={{ gap: 4 }}>
+        <button className="small primary" disabled={busy} onClick={save}>{busy ? '…' : 'Add'}</button>
+        <button className="small" onClick={onClose}>Cancel</button>
+      </span>
+    </div>
+  );
+}

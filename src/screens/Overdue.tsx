@@ -1,0 +1,35 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { listTasks, errMsg, isLate, overdueDays } from '../lib/api';
+import { TaskRow, EmptyNote } from '../components/ui';
+import type { Profile, Task } from '../lib/types';
+
+// Overdue: every task past its planned delivery and not done, oldest first,
+// with days late and the assignee.
+export default function Overdue({ profile }: { profile: Profile }) {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    listTasks().then(setTasks).catch((e) => setError(errMsg(e)));
+  }, []);
+
+  const late = tasks.filter(isLate).sort((a, b) => (a.planned_due! < b.planned_due! ? -1 : 1));
+
+  return (
+    <div>
+      <h1>Overdue ({late.length})</h1>
+      {error && <div className="error-box">{error}</div>}
+      {late.length === 0 && <EmptyNote>Nothing is late. 🎉</EmptyNote>}
+      {late.map((t) => (
+        <div key={t.id} className="row">
+          <span className="badge late">{overdueDays(t)} days late</span>
+          <div className="grow">
+            <TaskRow task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
