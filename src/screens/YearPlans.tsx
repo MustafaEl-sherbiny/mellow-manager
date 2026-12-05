@@ -245,8 +245,8 @@ function StageRows({ month, stage, rows, openWork, isAdmin, navigate, onChanged,
           </>
         )}
       </header>
-      {rows.length > 0 && <PlanHead />}
-      {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>—</div>}
+      <PlanHead />
+      {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>No rows yet.</div>}
       {rows.map((t) => (
         <PlanRow key={t.id} task={t} openWork={openWork} isAdmin={isAdmin} navigate={navigate} onChanged={onChanged} />
       ))}
