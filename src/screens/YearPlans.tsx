@@ -246,7 +246,7 @@ function StageRows({ month, stage, rows, openWork, isAdmin, navigate, onChanged,
         )}
       </header>
       <PlanHead />
-      {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>No rows yet.</div>}
+      {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>No rows yet. Each row shows planned start, planned delivery, actual start, actual end, status, delay and notes.</div>}
       {rows.map((t) => (
         <PlanRow key={t.id} task={t} openWork={openWork} isAdmin={isAdmin} navigate={navigate} onChanged={onChanged} />
       ))}
