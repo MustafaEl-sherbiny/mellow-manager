@@ -98,7 +98,7 @@ export default function YearPlans({ profile }: { profile: Profile }) {
   return (
     <div>
       <div className="row">
-        <h1 className="grow">Year Plans</h1>
+        <h1 className="grow">Plan</h1>
         {isAdmin && (
           <button className="small" onClick={() => setNaming({
             title: 'Add section', label: 'Section name', value: '',

@@ -33,7 +33,7 @@ export default function Layout({ profile }: { profile: Profile }) {
           <NavLink to="/" className="brand">Mellow</NavLink>
           <NavLink to="/" end className="navlink">Home</NavLink>
           <NavLink to="/projects" className="navlink">Projects</NavLink>
-          <NavLink to="/plans" className="navlink">Year Plans</NavLink>
+          <NavLink to="/plans" className="navlink">Plan</NavLink>
           <NavLink to="/week" className="navlink">Week</NavLink>
           <NavLink to="/my" className="navlink">My Work</NavLink>
           <NavLink to="/overdue" className="navlink">Overdue</NavLink>

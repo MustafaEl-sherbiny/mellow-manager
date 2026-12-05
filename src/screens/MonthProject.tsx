@@ -45,7 +45,7 @@ export default function MonthProject({ profile }: { profile: Profile }) {
 
   return (
     <div>
-      <button className="small" onClick={() => navigate('/plans')}>← Year Plans</button>
+      <button className="small" onClick={() => navigate('/plans')}>← Plan</button>
       <div className="row mt">
         <h1 className="grow" style={{ margin: 0 }}>{project.name || label}</h1>
         <ProjectStatusBadge status={project.status} />

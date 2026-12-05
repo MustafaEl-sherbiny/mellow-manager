@@ -116,7 +116,7 @@ export function CreateProjectModal({ profile, onClose, onCreated }: { profile: P
     setBusy(true); setError('');
     try {
       if (start && end && end < start) throw new Error('End date cannot be before the start date.');
-      if (!sectionId) throw new Error('Choose a section first. The manager adds sections from Year Plans.');
+      if (!sectionId) throw new Error('Choose a section first. The manager adds sections from Plan.');
       const { data, error } = await supabase.from('projects').insert({
         type: 'work',
         name: name.trim(),
