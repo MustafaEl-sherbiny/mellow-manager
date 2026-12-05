@@ -209,6 +209,9 @@ function MonthBlock({ month, tasks, sections, openWork, isAdmin, navigate, onCha
                 </>
               )}
             </header>
+            <div className="small muted phonefields" style={{ padding: '6px 12px 0' }}>
+              Each row shows planned start, planned delivery, actual start, actual end, status, delay and notes.
+            </div>
             {section.stages.length === 0 && (
               <div className="small muted" style={{ padding: '6px 12px' }}>No stages in this section yet.</div>
             )}
@@ -246,7 +249,7 @@ function StageRows({ month, stage, rows, openWork, isAdmin, navigate, onChanged,
         )}
       </header>
       <PlanHead />
-      {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>No rows yet. Each row shows planned start, planned delivery, actual start, actual end, status, delay and notes.</div>}
+      {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>No rows yet.</div>}
       {rows.map((t) => (
         <PlanRow key={t.id} task={t} openWork={openWork} isAdmin={isAdmin} navigate={navigate} onChanged={onChanged} />
       ))}

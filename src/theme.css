@@ -183,6 +183,8 @@ table.data tr.clickable:hover { background: #fafafc; }
 .cell > input, .cell > select { width: 100%; }
 .stack { display: flex; flex-direction: column; gap: 2px; }
 .tiny { font-size: 10px; letter-spacing: .02em; text-transform: uppercase; color: var(--color-text-dim); }
+.phonefields { display: none; }
+
 .planhead { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr 0.8fr 0.7fr 1fr; gap: 6px;
   padding: 6px 12px; font-size: 11px; letter-spacing: .02em; text-transform: uppercase;
   color: var(--color-text-dim); background: #fafafc; border-top: 1px solid var(--color-border); }
@@ -209,6 +211,7 @@ table.data tr.clickable:hover { background: #fafafc; }
   table.data td::before { content: attr(data-label); display: block; font-size: 11px; color: var(--color-text-dim); text-transform: uppercase; }
   .planrow { grid-template-columns: 1fr; gap: 4px; }
   .planhead { display: none; }
+  .phonefields { display: block; }
   .planrow .cell::before { content: attr(data-label); display: block; font-size: 10px; letter-spacing: .02em; text-transform: uppercase; color: var(--color-text-dim); margin-bottom: 1px; }
   .nav a.navlink { padding: 10px 7px; font-size: 13px; }
 }
