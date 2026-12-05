@@ -54,44 +54,37 @@ export default function YearPlans({ profile }: { profile: Profile }) {
   const openWork = workProjects.filter((p) => p.status !== 'Completed' && p.status !== 'Cancelled');
 
   // ---- sections and stages: the manager's own lists ----
-  async function addSection() {
-    const name = window.prompt('New section name (for example Freelance)');
-    if (!name || !name.trim()) return;
-    setError('');
-    const position = (sections[sections.length - 1]?.position ?? 0) + 1;
-    const { error } = await supabase.from('sections').insert({ name: name.trim(), position });
-    if (error) setError(error.message); else load();
+  // Names are typed in a small dialog rather than a browser prompt, so it looks
+  // like the rest of the app and can be driven by a keyboard or a tester.
+  type Naming = { title: string; label: string; value: string; save: (v: string) => Promise<string | null> };
+  const [naming, setNaming] = useState<Naming | null>(null);
+
+  async function saveSectionName(id: string | null, value: string): Promise<string | null> {
+    const name = value.trim();
+    if (!name) return 'Type a name.';
+    const res = id
+      ? await supabase.from('sections').update({ name }).eq('id', id)
+      : await supabase.from('sections').insert({ name, position: (sections[sections.length - 1]?.position ?? 0) + 1 });
+    if (res.error) return res.error.message;
+    await load();
+    return null;
   }
 
-  async function renameSection(section: Section) {
-    const name = window.prompt('Section name', section.name);
-    if (!name || !name.trim() || name.trim() === section.name) return;
-    setError('');
-    const { error } = await supabase.from('sections').update({ name: name.trim() }).eq('id', section.id);
-    if (error) setError(error.message); else load();
+  async function saveStageName(section: Section, stageId: string | null, value: string): Promise<string | null> {
+    const name = value.trim();
+    if (!name) return 'Type a name.';
+    const res = stageId
+      ? await supabase.from('section_stages').update({ name }).eq('id', stageId)
+      : await supabase.from('section_stages').insert({ section_id: section.id, name, position: (section.stages[section.stages.length - 1]?.position ?? 0) + 1 });
+    if (res.error) return res.error.message;
+    await load();
+    return null;
   }
 
   async function removeSection(section: Section) {
     if (!window.confirm(`Remove the section "${section.name}"? A section that still has work projects cannot be removed.`)) return;
     setError('');
     const { error } = await supabase.from('sections').update({ deleted_at: new Date().toISOString() }).eq('id', section.id);
-    if (error) setError(error.message); else load();
-  }
-
-  async function addStage(section: Section) {
-    const name = window.prompt(`New stage in "${section.name}"`);
-    if (!name || !name.trim()) return;
-    setError('');
-    const position = (section.stages[section.stages.length - 1]?.position ?? 0) + 1;
-    const { error } = await supabase.from('section_stages').insert({ section_id: section.id, name: name.trim(), position });
-    if (error) setError(error.message); else load();
-  }
-
-  async function renameStage(stage: { id: string; name: string }) {
-    const name = window.prompt('Stage name', stage.name);
-    if (!name || !name.trim() || name.trim() === stage.name) return;
-    setError('');
-    const { error } = await supabase.from('section_stages').update({ name: name.trim() }).eq('id', stage.id);
     if (error) setError(error.message); else load();
   }
 
@@ -106,7 +99,12 @@ export default function YearPlans({ profile }: { profile: Profile }) {
     <div>
       <div className="row">
         <h1 className="grow">Year Plans</h1>
-        {isAdmin && <button className="small" onClick={addSection}>+ Add section</button>}
+        {isAdmin && (
+          <button className="small" onClick={() => setNaming({
+            title: 'Add section', label: 'Section name', value: '',
+            save: (v) => saveSectionName(null, v),
+          })}>+ Add section</button>
+        )}
         {isAdmin && <button className="primary" onClick={() => setShowAddYear(true)}>Add year</button>}
       </div>
       {error && <div className="error-box">{error}</div>}
@@ -127,12 +125,29 @@ export default function YearPlans({ profile }: { profile: Profile }) {
           openWork={openWork}
           navigate={navigate}
           onChanged={load}
-          onAddStage={addStage} onRenameStage={renameStage} onRemoveStage={removeStage}
-          onRenameSection={renameSection} onRemoveSection={removeSection}
+          onAddStage={(section) => setNaming({
+            title: `Add stage in ${section.name}`, label: 'Stage name', value: '',
+            save: (v) => saveStageName(section, null, v),
+          })}
+          onRenameStage={(section, stage) => setNaming({
+            title: `Rename stage in ${section.name}`, label: 'Stage name', value: stage.name,
+            save: (v) => saveStageName(section, stage.id, v),
+          })}
+          onRemoveStage={removeStage}
+          onRenameSection={(section) => setNaming({
+            title: 'Rename section', label: 'Section name', value: section.name,
+            save: (v) => saveSectionName(section.id, v),
+          })}
+          onRemoveSection={removeSection}
         />
       ))}
 
       {sections.length === 0 && <EmptyNote>No sections yet. The manager can add one with "+ Add section".</EmptyNote>}
+
+      {naming && (
+        <NameModal title={naming.title} label={naming.label} initial={naming.value}
+          onClose={() => setNaming(null)} onSave={naming.save} />
+      )}
 
       {showAddYear && (
         <Modal title="Add year" onClose={() => setShowAddYear(false)}>
@@ -167,7 +182,7 @@ function MonthBlock({ month, tasks, sections, openWork, isAdmin, navigate, onCha
   month: Project; tasks: Task[]; sections: Section[]; openWork: Project[]; isAdmin: boolean;
   navigate: ReturnType<typeof useNavigate>; onChanged: () => void;
   onAddStage: (s: Section) => void;
-  onRenameStage: (s: { id: string; name: string }) => void;
+  onRenameStage: (section: Section, stage: { id: string; name: string }) => void;
   onRemoveStage: (s: { id: string; name: string }) => void;
   onRenameSection: (s: Section) => void;
   onRemoveSection: (s: Section) => void;
@@ -203,7 +218,7 @@ function MonthBlock({ month, tasks, sections, openWork, isAdmin, navigate, onCha
                 rows={blockTasks.filter((t) => t.stage === stage.name)}
                 openWork={openWork.filter((p) => p.section_id === section.id)}
                 isAdmin={isAdmin} navigate={navigate} onChanged={onChanged}
-                onRenameStage={() => onRenameStage(stage)} onRemoveStage={() => onRemoveStage(stage)}
+                onRenameStage={() => onRenameStage(section, stage)} onRemoveStage={() => onRemoveStage(stage)}
               />
             ))}
           </div>
@@ -387,5 +402,35 @@ function NewPlanRow({ month, stage, openWork, onClose, onSaved }: {
       </div>
       {error && <div className="small" style={{ color: 'var(--color-danger)', padding: '4px 12px 6px' }}>{error}</div>}
     </>
+  );
+}
+
+// Small dialog for naming a section or a stage.
+function NameModal({ title, label, initial, onClose, onSave }: {
+  title: string; label: string; initial: string;
+  onClose: () => void; onSave: (v: string) => Promise<string | null>;
+}) {
+  const [value, setValue] = useState(initial);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    const err = await onSave(value);
+    setBusy(false);
+    if (err) setError(err); else onClose();
+  }
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label>{label}</label>
+        <input value={value} onChange={(e) => setValue(e.target.value)} autoFocus placeholder="e.g. Freelance" />
+        {error && <div className="error-box">{error}</div>}
+        <div className="row mt">
+          <button type="button" className="grow" onClick={onClose}>Cancel</button>
+          <button className="primary grow" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
