@@ -121,7 +121,6 @@ function MonthBlock({ month, tasks, openWork, isAdmin, navigate, onChanged }: {
         return (
           <div key={block.type} className="planblock mt">
             <header>{block.label}</header>
-            {blockTasks.length > 0 && <PlanHead />}
             {STAGES[block.type].map((stage) => (
               <StageRows
                 key={stage} month={month} block={block.type} stage={stage}
@@ -145,6 +144,7 @@ function StageRows({ month, block, stage, rows, openWork, isAdmin, navigate, onC
   return (
     <div className="planstage">
       <header>{stage}</header>
+      {rows.length > 0 && <PlanHead />}
       {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>—</div>}
       {rows.map((t) => (
         <PlanRow key={t.id} task={t} openWork={openWork} isAdmin={isAdmin} navigate={navigate} onChanged={onChanged} />
