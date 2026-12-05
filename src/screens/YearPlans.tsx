@@ -207,34 +207,36 @@ function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
   if (!isAdmin) {
     return (
       <div className="planrow">
-        <span><button className="small" style={{ border: 'none', padding: 0, fontWeight: 600 }} onClick={() => task.work_project_id && navigate(`/projects/${task.work_project_id}`)}>{task.work_project?.name ?? task.title}</button></span>
-        <span className="small">{fmtDate(task.planned_start)}</span>
-        <span className="small">{fmtDate(task.planned_due)}</span>
-        <span className="small">{fmtDate(task.actual_start)}</span>
-        <span className="small">{fmtDate(task.actual_due)}</span>
-        <span><TaskStatusBadge status={task.status} /> <LateBadge task={task} /></span>
-        <span className="small">{daysLate(task) > 0 ? `${daysLate(task)}d` : ''}</span>
-        <span className="small muted">{task.notes ?? ''} {projectedFinish(task) ? `· due ${fmtDate(projectedFinish(task))}` : ''}</span>
+        <span className="cell" data-label="Work"><button className="small" style={{ border: 'none', padding: 0, fontWeight: 600 }} onClick={() => task.work_project_id && navigate(`/projects/${task.work_project_id}`)}>{task.work_project?.name ?? task.title}</button></span>
+        <span className="cell small" data-label="Planned start">{fmtDate(task.planned_start)}</span>
+        <span className="cell small" data-label="Planned delivery">{fmtDate(task.planned_due)}</span>
+        <span className="cell small" data-label="Actual start">{fmtDate(task.actual_start)}</span>
+        <span className="cell small" data-label="Actual end">{fmtDate(task.actual_due)}</span>
+        <span className="cell" data-label="Status"><TaskStatusBadge status={task.status} /> <LateBadge task={task} /></span>
+        <span className="cell small" data-label="Delay">{daysLate(task) > 0 ? `${daysLate(task)}d` : ''}</span>
+        <span className="cell small muted" data-label="Notes">{task.notes ?? ''} {projectedFinish(task) ? `· due ${fmtDate(projectedFinish(task))}` : ''}</span>
       </div>
     );
   }
 
   return (
     <div className="planrow" style={busy ? { opacity: 0.6 } : undefined}>
-      <select value={task.work_project_id ?? ''} onChange={(e) => update({ work_project_id: e.target.value })}>
-        <option value="">Choose project…</option>
-        {task.work_project_id && !openWork.some((p) => p.id === task.work_project_id) && (
-          <option value={task.work_project_id}>{task.work_project?.name ?? '(closed project)'}</option>
-        )}
-        {projectOptions(openWork)}
-      </select>
-      <input type="date" title="Planned start" aria-label="Planned start" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} />
-      <input type="date" title="Planned delivery" aria-label="Planned delivery" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} />
-      <input type="date" title="Actual start" aria-label="Actual start" value={task.actual_start ?? ''} onChange={(e) => update({ actual_start: e.target.value || null })} />
-      <input type="date" title="Actual end" aria-label="Actual end" value={task.actual_due ?? ''} onChange={(e) => update({ actual_due: e.target.value || null })} />
-      <span><TaskStatusBadge status={task.status} /> {isLate(task) && <LateBadge task={task} />}</span>
-      <span className="small">{daysLate(task) > 0 ? `${daysLate(task)}d` : ''}</span>
-      <span className="row" style={{ gap: 4 }}>
+      <span className="cell" data-label="Work">
+        <select value={task.work_project_id ?? ''} onChange={(e) => update({ work_project_id: e.target.value })}>
+          <option value="">Choose project…</option>
+          {task.work_project_id && !openWork.some((p) => p.id === task.work_project_id) && (
+            <option value={task.work_project_id}>{task.work_project?.name ?? '(closed project)'}</option>
+          )}
+          {projectOptions(openWork)}
+        </select>
+      </span>
+      <span className="cell" data-label="Planned start"><input type="date" title="Planned start" aria-label="Planned start" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} /></span>
+      <span className="cell" data-label="Planned delivery"><input type="date" title="Planned delivery" aria-label="Planned delivery" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} /></span>
+      <span className="cell" data-label="Actual start"><input type="date" title="Actual start" aria-label="Actual start" value={task.actual_start ?? ''} onChange={(e) => update({ actual_start: e.target.value || null })} /></span>
+      <span className="cell" data-label="Actual end"><input type="date" title="Actual end" aria-label="Actual end" value={task.actual_due ?? ''} onChange={(e) => update({ actual_due: e.target.value || null })} /></span>
+      <span className="cell" data-label="Status"><TaskStatusBadge status={task.status} /> {isLate(task) && <LateBadge task={task} />}</span>
+      <span className="cell small" data-label="Delay">{daysLate(task) > 0 ? `${daysLate(task)}d` : ''}</span>
+      <span className="cell row" data-label="Notes" style={{ gap: 4 }}>
         <input value={task.notes ?? ''} placeholder="Notes" onChange={(e) => update({ notes: e.target.value || null })} />
         <button className="small danger" title="Remove row" onClick={async () => {
           if (!confirm('Remove this plan row (the task is deleted)?')) return;
