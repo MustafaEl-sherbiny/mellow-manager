@@ -146,7 +146,7 @@ function CodeForm({ email, onError }: { email: string; onError: (m: string) => v
     onError('');
     const token = code.replace(/\D/g, '');
     if (!email.trim()) return onError('Type your email first.');
-    if (token.length < 6) return onError('Type the 6-digit code from the sign-in email.');
+    if (token.length < 6) return onError('Type the code from the sign-in email.');
     setBusy(true);
     const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'email' });
     setBusy(false);
@@ -159,14 +159,14 @@ function CodeForm({ email, onError }: { email: string; onError: (m: string) => v
 
   return (
     <form onSubmit={submit} className="mt">
-      <label>Or type the 6-digit code from the sign-in email</label>
+      <label>Or type the code from the sign-in email</label>
       <input
         value={code}
         onChange={(e) => setCode(e.target.value)}
-        placeholder="123456"
+        placeholder="Code"
         inputMode="numeric"
         autoComplete="one-time-code"
-        maxLength={6}
+        maxLength={10}
       />
       <button className="mt" style={{ width: '100%' }} disabled={busy}>
         {busy ? 'Checking…' : 'Sign in with code'}
