@@ -1,7 +1,6 @@
 export type Role = 'admin' | 'member';
 export type AccountStatus = 'pending' | 'active' | 'suspended' | 'cancelled' | 'rejected';
 export type ProjectType = 'work' | 'month';
-export type ContentType = 'Song' | 'Story' | 'YouTube';
 export type ProjectStatus = 'Proposed' | 'Planned' | 'In progress' | 'Completed' | 'Cancelled';
 export type TaskStatus = 'Idea' | 'Ready' | 'In progress' | 'Done';
 export type Priority = 'Low' | 'Medium' | 'High';
@@ -25,11 +24,15 @@ export interface Profile {
 
 export interface YearPlan { id: string; year: number; name: string; created_at: string; }
 
+export interface SectionStage { id: string; section_id: string; name: string; position: number; }
+export interface Section { id: string; name: string; position: number; stages: SectionStage[]; }
+
 export interface Project {
   id: string;
   type: ProjectType;
   name: string;
-  content_type: ContentType | null;
+  section_id: string | null;
+  section?: { id: string; name: string; stages?: SectionStage[] } | null;
   goal: string | null;
   status: ProjectStatus;
   start_date: string | null;
@@ -100,18 +103,6 @@ export interface Activity {
 }
 
 export interface CompanySettings { id: number; week_start: number; }
-
-export const STAGES: Record<ContentType, string[]> = {
-  Song: ['Audio (Initial)', 'Audio (Final)', 'Script Writing', 'Illustration', 'Animation', 'Final Review'],
-  Story: ['Script Writing', 'Voice Over', 'Sound Effects', 'Illustration', 'Animation', 'Final Review'],
-  YouTube: ['YouTube Publishing'],
-};
-
-export const CONTENT_BLOCKS: { type: ContentType; label: string }[] = [
-  { type: 'Song', label: 'Songs' },
-  { type: 'Story', label: 'Stories' },
-  { type: 'YouTube', label: 'YouTube' },
-];
 
 export const TASK_STATUSES: TaskStatus[] = ['Idea', 'Ready', 'In progress', 'Done'];
 export const PROJECT_STATUSES: ProjectStatus[] = ['Proposed', 'Planned', 'In progress', 'Completed', 'Cancelled'];

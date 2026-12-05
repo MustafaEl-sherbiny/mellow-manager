@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Task, Project, Profile } from './types';
+import type { Task, Project, Profile, Section } from './types';
 import { cairoToday, dayDiff } from './dates';
 
 // ---- derived task values (computed at read, never stored — per the brief) ----
@@ -65,17 +65,38 @@ export async function listResponsibilities() {
 }
 
 export async function listProjects(type?: 'work' | 'month'): Promise<Project[]> {
-  let q = supabase.from('projects').select('*, year_plan:year_plans(year)').is('deleted_at', null).order('created_at', { ascending: false });
+  let q = supabase.from('projects')
+    .select('*, year_plan:year_plans(year), section:sections(id,name,stages:section_stages(id,section_id,name,position,deleted_at))')
+    .is('deleted_at', null).order('created_at', { ascending: false });
   if (type) q = q.eq('type', type);
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []) as Project[];
+  return ((data ?? []) as Project[]).map((p) => (p.section
+    ? { ...p, section: { ...p.section, stages: (p.section.stages ?? []).filter((x) => !(x as unknown as { deleted_at?: string | null }).deleted_at).sort((a, b) => a.position - b.position) } }
+    : p));
+}
+
+// Sections are data now: the manager adds, renames and removes them, and each
+// one carries its own ordered stages. Seeded with Songs, Stories, YouTube.
+type RawStage = { id: string; section_id: string; name: string; position: number; deleted_at?: string | null };
+type RawSection = { id: string; name: string; position: number; stages?: RawStage[] | null };
+
+export async function listSections(): Promise<Section[]> {
+  const { data, error } = await supabase.from('sections')
+    .select('*, stages:section_stages(id,section_id,name,position,deleted_at)')
+    .is('deleted_at', null).order('position');
+  if (error) throw error;
+  return ((data ?? []) as unknown as RawSection[]).map((s) => ({
+    id: s.id, name: s.name, position: s.position,
+    stages: (s.stages ?? []).filter((x) => !x.deleted_at).sort((a, b) => a.position - b.position)
+      .map((x) => ({ id: x.id, section_id: x.section_id, name: x.name, position: x.position })),
+  }));
 }
 
 export async function listTasks(): Promise<Task[]> {
   const { data, error } = await supabase
     .from('tasks')
-    .select('*, assignee:profiles!tasks_assignee_id_fkey(id,name,email,status,role,job_title_id,responsibilities,settings,created_at,last_sign_in_at), work_project:projects!tasks_work_project_id_fkey(*), month_project:projects!tasks_month_project_id_fkey(*, year_plan:year_plans(year))')
+    .select('*, assignee:profiles!tasks_assignee_id_fkey(id,name,email,status,role,job_title_id,responsibilities,settings,created_at,last_sign_in_at), work_project:projects!tasks_work_project_id_fkey(*, section:sections(id,name)), month_project:projects!tasks_month_project_id_fkey(*, year_plan:year_plans(year))')
     .is('deleted_at', null)
     .order('planned_due', { nullsFirst: false });
   if (error) throw error;

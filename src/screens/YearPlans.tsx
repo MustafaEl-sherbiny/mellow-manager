@@ -1,18 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { listProjects, listTasks, errMsg, delayDays, overdueDays, projectedFinish, isLate } from '../lib/api';
+import { listProjects, listTasks, listSections, errMsg, delayDays, overdueDays, projectedFinish, isLate } from '../lib/api';
 import { fmtDate } from '../lib/dates';
 import { TaskStatusBadge, LateBadge, EmptyNote, Modal } from '../components/ui';
-import type { Profile, Project, Task, YearPlan, ContentType } from '../lib/types';
-import { STAGES, CONTENT_BLOCKS, MONTH_NAMES } from '../lib/types';
+import type { Profile, Project, Task, YearPlan, Section } from '../lib/types';
+import { MONTH_NAMES } from '../lib/types';
 import { useLiveReload } from '../lib/useLive';
 
-// Year Plans: each year named after itself, 12 independent months in the sheet's
-// division (content type -> stages -> one row per work). Rows ARE tasks: editing
-// here edits the task, and rows appear as tasks on the linked work project.
-// Only the manager edits; everyone else reads. The project is chosen from a
-// dropdown of open work projects (not Completed / not Cancelled), never typed.
+// Year Plans: each year named after itself, 12 independent months. A month holds
+// sections (Songs, Stories, YouTube, plus any the manager adds), each section
+// holds its own ordered stages, and under each stage a row per work. Rows ARE
+// tasks: editing here edits the task, and rows appear as tasks on the linked
+// work project. Only the manager edits; everyone else reads. The project is
+// chosen from a dropdown of open work projects (not Completed / not Cancelled),
+// never typed.
 
 export default function YearPlans({ profile }: { profile: Profile }) {
   const [plans, setPlans] = useState<YearPlan[]>([]);
@@ -20,6 +22,7 @@ export default function YearPlans({ profile }: { profile: Profile }) {
   const [months, setMonths] = useState<Project[]>([]);
   const [workProjects, setWorkProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
   const [error, setError] = useState('');
   const [showAddYear, setShowAddYear] = useState(false);
   const navigate = useNavigate();
@@ -27,12 +30,12 @@ export default function YearPlans({ profile }: { profile: Profile }) {
 
   async function load() {
     try {
-      const [{ data: yp }, mp, wp, t] = await Promise.all([
+      const [{ data: yp }, mp, wp, t, sec] = await Promise.all([
         supabase.from('year_plans').select('*').is('deleted_at', null).order('year'),
-        listProjects('month'), listProjects('work'), listTasks(),
+        listProjects('month'), listProjects('work'), listTasks(), listSections(),
       ]);
       setPlans((yp ?? []) as YearPlan[]);
-      setMonths(mp); setWorkProjects(wp); setTasks(t);
+      setMonths(mp); setWorkProjects(wp); setTasks(t); setSections(sec);
       if (!openPlan && yp && yp.length > 0) {
         const cur = (yp as YearPlan[]).find((p) => p.year === new Date().getFullYear()) ?? (yp as YearPlan[])[0];
         setOpenPlan(cur);
@@ -50,10 +53,60 @@ export default function YearPlans({ profile }: { profile: Profile }) {
 
   const openWork = workProjects.filter((p) => p.status !== 'Completed' && p.status !== 'Cancelled');
 
+  // ---- sections and stages: the manager's own lists ----
+  async function addSection() {
+    const name = window.prompt('New section name (for example Freelance)');
+    if (!name || !name.trim()) return;
+    setError('');
+    const position = (sections[sections.length - 1]?.position ?? 0) + 1;
+    const { error } = await supabase.from('sections').insert({ name: name.trim(), position });
+    if (error) setError(error.message); else load();
+  }
+
+  async function renameSection(section: Section) {
+    const name = window.prompt('Section name', section.name);
+    if (!name || !name.trim() || name.trim() === section.name) return;
+    setError('');
+    const { error } = await supabase.from('sections').update({ name: name.trim() }).eq('id', section.id);
+    if (error) setError(error.message); else load();
+  }
+
+  async function removeSection(section: Section) {
+    if (!window.confirm(`Remove the section "${section.name}"? A section that still has work projects cannot be removed.`)) return;
+    setError('');
+    const { error } = await supabase.from('sections').update({ deleted_at: new Date().toISOString() }).eq('id', section.id);
+    if (error) setError(error.message); else load();
+  }
+
+  async function addStage(section: Section) {
+    const name = window.prompt(`New stage in "${section.name}"`);
+    if (!name || !name.trim()) return;
+    setError('');
+    const position = (section.stages[section.stages.length - 1]?.position ?? 0) + 1;
+    const { error } = await supabase.from('section_stages').insert({ section_id: section.id, name: name.trim(), position });
+    if (error) setError(error.message); else load();
+  }
+
+  async function renameStage(stage: { id: string; name: string }) {
+    const name = window.prompt('Stage name', stage.name);
+    if (!name || !name.trim() || name.trim() === stage.name) return;
+    setError('');
+    const { error } = await supabase.from('section_stages').update({ name: name.trim() }).eq('id', stage.id);
+    if (error) setError(error.message); else load();
+  }
+
+  async function removeStage(stage: { id: string; name: string }) {
+    if (!window.confirm(`Remove the stage "${stage.name}"? A stage that still has plan rows cannot be removed.`)) return;
+    setError('');
+    const { error } = await supabase.from('section_stages').update({ deleted_at: new Date().toISOString() }).eq('id', stage.id);
+    if (error) setError(error.message); else load();
+  }
+
   return (
     <div>
       <div className="row">
         <h1 className="grow">Year Plans</h1>
+        {isAdmin && <button className="small" onClick={addSection}>+ Add section</button>}
         {isAdmin && <button className="primary" onClick={() => setShowAddYear(true)}>Add year</button>}
       </div>
       {error && <div className="error-box">{error}</div>}
@@ -70,11 +123,16 @@ export default function YearPlans({ profile }: { profile: Profile }) {
         <MonthBlock
           key={m.id} month={m} isAdmin={isAdmin}
           tasks={tasks.filter((t) => t.month_project_id === m.id)}
+          sections={sections}
           openWork={openWork}
           navigate={navigate}
           onChanged={load}
+          onAddStage={addStage} onRenameStage={renameStage} onRemoveStage={removeStage}
+          onRenameSection={renameSection} onRemoveSection={removeSection}
         />
       ))}
+
+      {sections.length === 0 && <EmptyNote>No sections yet. The manager can add one with "+ Add section".</EmptyNote>}
 
       {showAddYear && (
         <Modal title="Add year" onClose={() => setShowAddYear(false)}>
@@ -104,9 +162,15 @@ function AddYearForm({ plans, onDone }: { plans: YearPlan[]; onDone: () => void 
   );
 }
 
-function MonthBlock({ month, tasks, openWork, isAdmin, navigate, onChanged }: {
-  month: Project; tasks: Task[]; openWork: Project[]; isAdmin: boolean;
+function MonthBlock({ month, tasks, sections, openWork, isAdmin, navigate, onChanged,
+  onAddStage, onRenameStage, onRemoveStage, onRenameSection, onRemoveSection }: {
+  month: Project; tasks: Task[]; sections: Section[]; openWork: Project[]; isAdmin: boolean;
   navigate: ReturnType<typeof useNavigate>; onChanged: () => void;
+  onAddStage: (s: Section) => void;
+  onRenameStage: (s: { id: string; name: string }) => void;
+  onRemoveStage: (s: { id: string; name: string }) => void;
+  onRenameSection: (s: Section) => void;
+  onRemoveSection: (s: Section) => void;
 }) {
   return (
     <div className="card mb">
@@ -116,17 +180,30 @@ function MonthBlock({ month, tasks, openWork, isAdmin, navigate, onChanged }: {
         </h2>
         <button className="small" onClick={() => navigate(`/months/${month.id}`)}>Open month</button>
       </div>
-      {CONTENT_BLOCKS.map((block) => {
-        const blockTasks = tasks.filter((t) => t.work_project?.content_type === block.type);
+      {sections.map((section) => {
+        const blockTasks = tasks.filter((t) => t.work_project?.section_id === section.id);
         return (
-          <div key={block.type} className="planblock mt">
-            <header>{block.label}</header>
-            {STAGES[block.type].map((stage) => (
+          <div key={section.id} className="planblock mt">
+            <header className="row" style={{ gap: 6 }}>
+              <span className="grow">{section.name}</span>
+              {isAdmin && (
+                <>
+                  <button className="small" onClick={() => onAddStage(section)}>+ Add stage</button>
+                  <button className="small" onClick={() => onRenameSection(section)}>Rename</button>
+                  <button className="small danger" onClick={() => onRemoveSection(section)}>Remove</button>
+                </>
+              )}
+            </header>
+            {section.stages.length === 0 && (
+              <div className="small muted" style={{ padding: '6px 12px' }}>No stages in this section yet.</div>
+            )}
+            {section.stages.map((stage) => (
               <StageRows
-                key={stage} month={month} block={block.type} stage={stage}
-                rows={blockTasks.filter((t) => t.stage === stage)}
-                openWork={openWork.filter((p) => p.content_type === block.type)}
+                key={stage.id} month={month} stage={stage.name}
+                rows={blockTasks.filter((t) => t.stage === stage.name)}
+                openWork={openWork.filter((p) => p.section_id === section.id)}
                 isAdmin={isAdmin} navigate={navigate} onChanged={onChanged}
+                onRenameStage={() => onRenameStage(stage)} onRemoveStage={() => onRemoveStage(stage)}
               />
             ))}
           </div>
@@ -136,14 +213,23 @@ function MonthBlock({ month, tasks, openWork, isAdmin, navigate, onChanged }: {
   );
 }
 
-function StageRows({ month, block, stage, rows, openWork, isAdmin, navigate, onChanged }: {
-  month: Project; block: ContentType; stage: string; rows: Task[]; openWork: Project[];
+function StageRows({ month, stage, rows, openWork, isAdmin, navigate, onChanged, onRenameStage, onRemoveStage }: {
+  month: Project; stage: string; rows: Task[]; openWork: Project[];
   isAdmin: boolean; navigate: ReturnType<typeof useNavigate>; onChanged: () => void;
+  onRenameStage: () => void; onRemoveStage: () => void;
 }) {
   const [adding, setAdding] = useState(false);
   return (
     <div className="planstage">
-      <header>{stage}</header>
+      <header className="row" style={{ gap: 6 }}>
+        <span className="grow">{stage}</span>
+        {isAdmin && (
+          <>
+            <button className="small" onClick={onRenameStage}>Rename</button>
+            <button className="small danger" onClick={onRemoveStage}>Remove</button>
+          </>
+        )}
+      </header>
       {rows.length > 0 && <PlanHead />}
       {rows.length === 0 && !adding && <div className="small muted" style={{ padding: '4px 12px' }}>—</div>}
       {rows.map((t) => (

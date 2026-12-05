@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { listProjects, listTasks, projectProgress, projectHealth, nearestDue, errMsg } from '../lib/api';
+import { listProjects, listTasks, listSections, projectProgress, projectHealth, nearestDue, errMsg } from '../lib/api';
 import { fmtDate } from '../lib/dates';
 import { ProjectStatusBadge, Progress, Modal, EmptyNote } from '../components/ui';
-import type { Profile, Project, Task, ContentType, ProjectStatus, ProjectType } from '../lib/types';
+import type { Profile, Project, Task, Section, ProjectStatus, ProjectType } from '../lib/types';
 import { PROJECT_STATUSES } from '../lib/types';
 import { useLiveReload } from '../lib/useLive';
 
@@ -75,7 +75,7 @@ export default function Projects({ profile }: { profile: Profile }) {
           <div key={p.id} className="card mb" style={{ cursor: 'pointer' }} onClick={() => navigate(`/projects/${p.id}`)}>
             <div className="row">
               <strong className="grow">{p.name}</strong>
-              {p.content_type && <span className="badge type">{p.content_type}</span>}
+              {p.section?.name && <span className="badge type">{p.section.name}</span>}
               <ProjectStatusBadge status={p.status} />
               <span className={`badge ${health === 'Late' ? 'late' : 'neutral'}`}>{health}</span>
             </div>
@@ -98,7 +98,8 @@ export default function Projects({ profile }: { profile: Profile }) {
 export function CreateProjectModal({ profile, onClose, onCreated }: { profile: Profile; onClose: () => void; onCreated: (id: string) => void }) {
   const isAdmin = profile.role === 'admin';
   const [name, setName] = useState('');
-  const [ctype, setCtype] = useState<ContentType>('Song');
+  const [sections, setSections] = useState<Section[]>([]);
+  const [sectionId, setSectionId] = useState('');
   const [goal, setGoal] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -106,15 +107,20 @@ export function CreateProjectModal({ profile, onClose, onCreated }: { profile: P
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    listSections().then((all) => { setSections(all); setSectionId((cur) => cur || all[0]?.id || ''); }).catch((e) => setError(errMsg(e)));
+  }, []);
+
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError('');
     try {
       if (start && end && end < start) throw new Error('End date cannot be before the start date.');
+      if (!sectionId) throw new Error('Choose a section first. The manager adds sections from Year Plans.');
       const { data, error } = await supabase.from('projects').insert({
         type: 'work',
         name: name.trim(),
-        content_type: ctype,
+        section_id: sectionId,
         goal: goal.trim() || null,
         status: isAdmin ? 'Planned' : 'Proposed',
         start_date: start || null,
@@ -132,9 +138,10 @@ export function CreateProjectModal({ profile, onClose, onCreated }: { profile: P
       <form onSubmit={create}>
         <label>Name</label>
         <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. The Cat and the Mouse song" />
-        <label>Content type</label>
-        <select value={ctype} onChange={(e) => setCtype(e.target.value as ContentType)}>
-          <option>Song</option><option>Story</option><option>YouTube</option>
+        <label>Section</label>
+        <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} required>
+          {sections.length === 0 && <option value="">No sections yet</option>}
+          {sections.map((sec) => <option key={sec.id} value={sec.id}>{sec.name}</option>)}
         </select>
         <label>Goal (one sentence)</label>
         <input value={goal} onChange={(e) => setGoal(e.target.value)} />

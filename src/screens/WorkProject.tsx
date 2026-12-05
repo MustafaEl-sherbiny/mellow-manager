@@ -5,7 +5,7 @@ import { listTasks, listProfiles, listProjects, projectProgress, driveLinks, err
 import { fmtDate, fmtDateTime } from '../lib/dates';
 import { ProjectStatusBadge, TaskStatusBadge, LateBadge, Progress, Modal, EmptyNote, TaskDates } from '../components/ui';
 import type { Profile, Project, Task, Comment, Activity, Priority, TaskStatus } from '../lib/types';
-import { STAGES, PRIORITIES, PROJECT_STATUSES, MONTH_NAMES } from '../lib/types';
+import { PRIORITIES, PROJECT_STATUSES, MONTH_NAMES } from '../lib/types';
 import { useLiveReload } from '../lib/useLive';
 
 export default function WorkProject({ profile }: { profile: Profile }) {
@@ -63,7 +63,7 @@ export default function WorkProject({ profile }: { profile: Profile }) {
   useEffect(() => { load(); }, [id]);
   useLiveReload(load);
 
-  const stageOrder = useMemo(() => project?.content_type ? STAGES[project.content_type] : [], [project]);
+  const stageOrder = useMemo(() => (project?.section?.stages ?? []).map((st) => st.name), [project]);
 
   const orderedTasks = useMemo(() => {
     const idx = (t: Task) => {
@@ -95,7 +95,7 @@ export default function WorkProject({ profile }: { profile: Profile }) {
       <button className="small" onClick={() => navigate('/projects')}>← Projects</button>
       <div className="row mt">
         <h1 className="grow" style={{ margin: 0 }}>{project.name}</h1>
-        {project.content_type && <span className="badge type">{project.content_type}</span>}
+        {project.section?.name && <span className="badge type">{project.section.name}</span>}
         <ProjectStatusBadge status={project.status} />
       </div>
       {project.goal && <p className="muted">{project.goal}</p>}
@@ -365,7 +365,7 @@ export function TaskModal({ profile, project, task, people, monthProjects, linke
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const stages = project.content_type ? STAGES[project.content_type] : [];
+  const stages = (project.section?.stages ?? []).map((st) => st.name);
   const [title, setTitle] = useState(task?.title ?? '');
   const [stage, setStage] = useState(task?.stage ?? stages[0] ?? '');
   const [assignee, setAssignee] = useState(task?.assignee_id ?? '');

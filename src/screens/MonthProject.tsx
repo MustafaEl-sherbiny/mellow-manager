@@ -61,7 +61,7 @@ export default function MonthProject({ profile }: { profile: Profile }) {
           <div key={p.id} className="card mb" style={{ cursor: 'pointer' }} onClick={() => navigate(`/projects/${p.id}`)}>
             <div className="row">
               <strong className="grow">{p.name}</strong>
-              {p.content_type && <span className="badge type">{p.content_type}</span>}
+              {p.section?.name && <span className="badge type">{p.section.name}</span>}
               <ProjectStatusBadge status={p.status} />
             </div>
             <div className="mt"><Progress {...projectProgress(pt)} /></div>
