@@ -330,7 +330,8 @@ function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
   if (!isAdmin) {
     return (
       <div className="planrow">
-        <span className="cell" data-label="Work"><button className="small" style={{ border: 'none', padding: 0, fontWeight: 600 }} onClick={() => task.work_project_id && navigate(`/projects/${task.work_project_id}`)}>{task.work_project?.name ?? task.title}</button></span>
+        <span className="cell" data-label="Work"><button className="small" style={{ border: 'none', padding: 0, fontWeight: 600 }} onClick={() => task.work_project_id && navigate(`/projects/${task.work_project_id}`)}>{task.work_project?.name ?? task.title}</button>
+          {task.work_project ? <span className="tiny muted">{task.title}</span> : null}</span>
         <span className="cell small" data-label="Planned start">{fmtDate(task.planned_start)}</span>
         <span className="cell small" data-label="Planned delivery">{fmtDate(task.planned_due)}</span>
         <span className="cell small" data-label="Actual start">{fmtDate(task.actual_start)}</span>
@@ -352,6 +353,7 @@ function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
           )}
           {projectOptions(openWork)}
         </select>
+        <span className="tiny muted">{task.title}</span>
       </span>
       <span className="cell" data-label="Planned start"><input type="date" title="Planned start" aria-label="Planned start" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} /><span className="tiny muted">{task.planned_start ? fmtDate(task.planned_start) : ''}</span></span>
       <span className="cell" data-label="Planned delivery"><input type="date" title="Planned delivery" aria-label="Planned delivery" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} /><span className="tiny muted">{task.planned_due ? fmtDate(task.planned_due) : ''}</span></span>
