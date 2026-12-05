@@ -121,11 +121,11 @@ export default function Login() {
         ) : (
           <div>
             <p className="muted small">
-              We sent a sign-in link to <strong>{email.trim()}</strong>. Open it from your email to continue.
-              No password needed.
+              We sent a sign-in link and a code to <strong>{email.trim()}</strong>. Open the link from your
+              email, or type the code below. No password needed.
             </p>
             {error && <div className="error-box">{error}</div>}
-            {mode === 'login' && <CodeForm email={email} onError={setError} />}
+            <CodeForm email={email} onError={setError} />
             <button type="button" className="mt" style={{ width: '100%' }} onClick={() => setStep('form')}>Back</button>
           </div>
         )}
