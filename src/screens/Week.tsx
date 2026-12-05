@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listTasks, getCompanySettings, errMsg } from '../lib/api';
-import { cairoToday, weekDays, fmtDate } from '../lib/dates';
+import { cairoToday, weekDays, weekendDays, fmtDate } from '../lib/dates';
 import { sortOverdueFirst, TaskRow, EmptyNote } from '../components/ui';
 import { useLiveReload } from '../lib/useLive';
 import type { Profile, Task } from '../lib/types';
@@ -24,7 +24,8 @@ export default function Week({ profile }: { profile: Profile }) {
   useLiveReload(load);
 
   const days = useMemo(() => weekDays(cairoToday(), weekStart), [weekStart]);
-  const start = days[0], end = days[6];
+  const weekend = useMemo(() => weekendDays(cairoToday(), weekStart), [weekStart]);
+  const start = days[0], end = days[days.length - 1];
 
   const weekTasks = useMemo(() => sortOverdueFirst(tasks.filter((t) => {
     if (t.status === 'Done') return false;
@@ -33,6 +34,14 @@ export default function Week({ profile }: { profile: Profile }) {
     const late = due && due < cairoToday();
     return inWeek || late;
   })), [tasks, start, end]);
+
+  // Tasks due on Thursday or Friday: outside the working week, listed apart so
+  // they are never hidden.
+  const weekendTasks = useMemo(() => sortOverdueFirst(tasks.filter((t) => {
+    if (t.status === 'Done') return false;
+    const due = t.planned_due;
+    return !!due && due >= weekend[0] && due <= weekend[weekend.length - 1];
+  })), [tasks, weekend]);
 
   return (
     <div>
@@ -44,7 +53,15 @@ export default function Week({ profile }: { profile: Profile }) {
       {error && <div className="error-box">{error}</div>}
       {weekTasks.length === 0 && <EmptyNote>No tasks this week.</EmptyNote>}
       {view === 'list' ? (
-        weekTasks.map((t) => <TaskRow key={t.id} task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />)
+        <>
+          {weekTasks.map((t) => <TaskRow key={t.id} task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />)}
+          {weekendTasks.length > 0 && (
+            <>
+              <h2>Thursday–Friday (weekend)</h2>
+              {weekendTasks.map((t) => <TaskRow key={t.id} task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />)}
+            </>
+          )}
+        </>
       ) : (
         <div className="grid cols4">
           {days.map((d) => (
@@ -55,6 +72,12 @@ export default function Week({ profile }: { profile: Profile }) {
               ))}
             </div>
           ))}
+          {weekendTasks.length > 0 && (
+            <div>
+              <h3>Thu–Fri (weekend)</h3>
+              {weekendTasks.map((t) => <TaskRow key={t.id} task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />)}
+            </div>
+          )}
           <div>
             <h3>Late</h3>
             {weekTasks.filter((t) => t.planned_due && t.planned_due < cairoToday()).map((t) => (
