@@ -116,20 +116,23 @@ function MonthBlock({ month, tasks, openWork, isAdmin, navigate, onChanged }: {
         </h2>
         <button className="small" onClick={() => navigate(`/months/${month.id}`)}>Open month</button>
       </div>
-      {CONTENT_BLOCKS.map((block) => (
-        <div key={block.type} className="planblock mt">
-          <header>{block.label}</header>
-          <PlanHead />
-          {STAGES[block.type].map((stage) => (
-            <StageRows
-              key={stage} month={month} block={block.type} stage={stage}
-              rows={tasks.filter((t) => t.stage === stage && t.work_project?.content_type === block.type)}
-              openWork={openWork.filter((p) => p.content_type === block.type)}
-              isAdmin={isAdmin} navigate={navigate} onChanged={onChanged}
-            />
-          ))}
-        </div>
-      ))}
+      {CONTENT_BLOCKS.map((block) => {
+        const blockTasks = tasks.filter((t) => t.work_project?.content_type === block.type);
+        return (
+          <div key={block.type} className="planblock mt">
+            <header>{block.label}</header>
+            {blockTasks.length > 0 && <PlanHead />}
+            {STAGES[block.type].map((stage) => (
+              <StageRows
+                key={stage} month={month} block={block.type} stage={stage}
+                rows={blockTasks.filter((t) => t.stage === stage)}
+                openWork={openWork.filter((p) => p.content_type === block.type)}
+                isAdmin={isAdmin} navigate={navigate} onChanged={onChanged}
+              />
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -279,8 +282,12 @@ function NewPlanRow({ month, stage, openWork, onClose, onSaved }: {
           <option value="">Choose project…</option>
           {projectOptions(openWork)}
         </select>
-        <input type="date" title="Planned start" aria-label="Planned start" value={pStart} onChange={(e) => setPStart(e.target.value)} />
-        <input type="date" title="Planned delivery" aria-label="Planned delivery" value={pDue} onChange={(e) => setPDue(e.target.value)} />
+        <span className="stack"><span className="tiny">Planned start</span>
+          <input type="date" title="Planned start" aria-label="Planned start" value={pStart} onChange={(e) => setPStart(e.target.value)} />
+        </span>
+        <span className="stack"><span className="tiny">Planned delivery</span>
+          <input type="date" title="Planned delivery" aria-label="Planned delivery" value={pDue} onChange={(e) => setPDue(e.target.value)} />
+        </span>
         <span />
         <span />
         <span><TaskStatusBadge status="Idea" /></span>
