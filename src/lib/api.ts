@@ -28,9 +28,9 @@ export function projectProgress(tasks: Task[]): { done: number; total: number; p
   return { done, total, pct: total === 0 ? 0 : Math.round((done / total) * 100) };
 }
 
-export function projectHealth(tasks: Task[]): 'Late' | 'On track' | 'No tasks' {
+export function projectHealth(tasks: Task[]): 'Overdue' | 'On track' | 'No tasks' {
   if (tasks.length === 0) return 'No tasks';
-  return tasks.some(isLate) ? 'Late' : 'On track';
+  return tasks.some(isLate) ? 'Overdue' : 'On track';
 }
 
 export function nearestDue(tasks: Task[]): string | null {

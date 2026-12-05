@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { listTasks, getCompanySettings, errMsg, isLate } from '../lib/api';
-import { cairoToday, weekDays, weekendDays } from '../lib/dates';
+import { cairoToday, weekDays } from '../lib/dates';
 import { sortOverdueFirst, TaskRow, EmptyNote } from '../components/ui';
 import type { Profile, Task } from '../lib/types';
 import { useLiveReload } from '../lib/useLive';
@@ -27,17 +27,14 @@ export default function MyWork({ profile }: { profile: Profile }) {
 
   const today = cairoToday();
   const days = weekDays(today, weekStart);
-  const weekend = weekendDays(today, weekStart);
   const wStart = days[0], wEnd = days[days.length - 1];
-  const weStart = weekend[0], weEnd = weekend[weekend.length - 1];
 
   const open = tasks.filter((t) => t.status !== 'Done');
   const groups: [string, Task[]][] = [
     ['Overdue', sortOverdueFirst(open.filter(isLate))],
     ['Today', open.filter((t) => !isLate(t) && t.planned_due === today)],
     ['This week', open.filter((t) => !isLate(t) && t.planned_due && t.planned_due > today && t.planned_due <= wEnd && t.planned_due >= wStart)],
-    ['Weekend', open.filter((t) => !isLate(t) && t.planned_due && t.planned_due >= weStart && t.planned_due <= weEnd)],
-    ['Later', open.filter((t) => !isLate(t) && (!t.planned_due || t.planned_due > weEnd) && !(t.planned_due && t.planned_due >= weStart && t.planned_due <= weEnd))],
+    ['Later', open.filter((t) => !isLate(t) && (!t.planned_due || t.planned_due > wEnd))],
   ];
 
   async function markDone(t: Task) {

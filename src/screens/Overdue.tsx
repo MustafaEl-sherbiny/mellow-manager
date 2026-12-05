@@ -24,7 +24,7 @@ export default function Overdue({ profile }: { profile: Profile }) {
     <div>
       <h1>Overdue ({late.length})</h1>
       {error && <div className="error-box">{error}</div>}
-      {late.length === 0 && <EmptyNote>Nothing is late. 🎉</EmptyNote>}
+      {late.length === 0 && <EmptyNote>Nothing is overdue. 🎉</EmptyNote>}
       {late.map((t) => (
         <div key={t.id} className="row">
           <span className="badge late">{overdueDays(t)} days late</span>

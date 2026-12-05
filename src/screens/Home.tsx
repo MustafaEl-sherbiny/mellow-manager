@@ -36,7 +36,7 @@ export default function Home({ profile }: { profile: Profile }) {
   const monthProjectIds = new Set(monthTasks.map((t) => t.work_project_id).filter(Boolean));
   const done = monthTasks.filter((t) => t.status === 'Done');
   const late = monthTasks.filter(isLate);
-  // "Done this week" counts the working week only: Saturday up to today.
+  // "Done this week" counts from this week's Saturday up to today.
   const weekStartIso = weekStartDate(today, 6);
   const doneThisWeek = tasks.filter((t) => t.status === 'Done' && t.actual_due && t.actual_due >= weekStartIso && t.actual_due <= today);
   const recentDone = tasks
@@ -61,7 +61,7 @@ export default function Home({ profile }: { profile: Profile }) {
       <div className="grid cols4 mb">
         <div className="card stat"><div className="num">{monthProjectIds.size}</div><div className="lbl">Projects this month</div></div>
         <div className="card stat"><div className="num" style={{ color: 'var(--status-done)' }}>{done.length}</div><div className="lbl">Tasks completed</div></div>
-        <div className="card stat"><div className="num" style={{ color: 'var(--color-danger)' }}>{late.length}</div><div className="lbl">Late</div></div>
+        <div className="card stat"><div className="num" style={{ color: 'var(--color-danger)' }}>{late.length}</div><div className="lbl">Overdue</div></div>
         <div className="card stat"><div className="num">{doneThisWeek.length}</div><div className="lbl">Done this week</div></div>
       </div>
 
@@ -88,7 +88,7 @@ export default function Home({ profile }: { profile: Profile }) {
           <TaskRow key={t.id} task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />
         ))}
 
-      <p className="small muted mt">Open <Link to="/week">Week</Link> for this week's work, or <Link to="/overdue">Overdue</Link> for everything late.</p>
+      <p className="small muted mt">Open <Link to="/week">Week</Link> for this week's work, or <Link to="/overdue">Overdue</Link> for everything overdue.</p>
       <span style={{ display: 'none' }}>{workProjects.length}</span>
     </div>
   );

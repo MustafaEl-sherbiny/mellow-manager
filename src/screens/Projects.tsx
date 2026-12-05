@@ -77,7 +77,7 @@ export default function Projects({ profile }: { profile: Profile }) {
               <strong className="grow">{p.name}</strong>
               {p.section?.name && <span className="badge type">{p.section.name}</span>}
               <ProjectStatusBadge status={p.status} />
-              <span className={`badge ${health === 'Late' ? 'late' : 'neutral'}`}>{health}</span>
+              <span className={`badge ${health === 'Overdue' ? 'late' : 'neutral'}`}>{health}</span>
             </div>
             <div className="small muted mt">
               {p.goal ?? ''}

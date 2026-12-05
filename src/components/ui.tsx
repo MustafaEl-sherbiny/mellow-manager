@@ -20,7 +20,7 @@ export function AccountStatusBadge({ status }: { status: AccountStatus }) {
 
 export function LateBadge({ task }: { task: Task }) {
   if (!isLate(task)) return null;
-  return <span className="badge late">Late {overdueDays(task)}d</span>;
+  return <span className="badge late">{overdueDays(task)}d overdue</span>;
 }
 
 export function Progress({ done, total, pct }: { done: number; total: number; pct: number }) {
@@ -99,7 +99,7 @@ export function daysUntilLabel(task: Task): string {
   const pf = projectedFinish(task);
   if (!pf) return 'no date';
   const diff = dayDiff(pf, cairoToday());
-  if (diff < 0) return `${-diff}d late`;
+  if (diff < 0) return `${-diff}d overdue`;
   if (diff === 0) return 'today';
   return `in ${diff}d`;
 }

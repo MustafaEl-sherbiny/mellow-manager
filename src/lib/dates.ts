@@ -39,24 +39,12 @@ export function weekStartDate(today: string, weekStart: number): string {
   return addDays(today, -back);
 }
 
-// The working week is Saturday to Wednesday: Thursday and Friday are the
-// weekend. week_start stays 6 (Saturday); the working week is the first five
-// days from that start and the weekend is the two that follow it.
-export const WORKING_DAYS = 5;
-
+// The week runs seven days, Saturday to Friday. Normal work is Saturday to
+// Wednesday, but Thursday and Friday are ordinary days: overtime happens there,
+// so tasks due on them belong in the week like any other day.
 export function weekDays(today: string, weekStart: number): string[] {
   const start = weekStartDate(today, weekStart);
-  return Array.from({ length: WORKING_DAYS }, (_, i) => addDays(start, i));
-}
-
-export function weekendDays(today: string, weekStart: number): string[] {
-  const start = weekStartDate(today, weekStart);
-  return Array.from({ length: 7 - WORKING_DAYS }, (_, i) => addDays(start, WORKING_DAYS + i));
-}
-
-export function isWeekend(iso: string | null | undefined, weekStart = 6): boolean {
-  if (!iso) return false;
-  return weekendDays(iso, weekStart).includes(iso);
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
 export function fmtDateTime(iso: string | null | undefined): string {
