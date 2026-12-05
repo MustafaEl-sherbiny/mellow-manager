@@ -116,6 +116,7 @@ export default function Login() {
                 {busy ? 'Sending…' : mode === 'create' ? 'Create account' : 'Send login link'}
               </button>
             </form>
+            {mode === 'login' && <CodeForm email={email} onError={setError} />}
           </>
         ) : (
           <div>
@@ -124,10 +125,52 @@ export default function Login() {
               No password needed.
             </p>
             {error && <div className="error-box">{error}</div>}
+            {mode === 'login' && <CodeForm email={email} onError={setError} />}
             <button type="button" className="mt" style={{ width: '100%' }} onClick={() => setStep('form')}>Back</button>
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+// Sign in with the 6-digit code from the sign-in email. Needed because a
+// one-time link dies if anything fetches it first (WhatsApp link previews do),
+// and the brief allows a link or a code.
+function CodeForm({ email, onError }: { email: string; onError: (m: string) => void }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    onError('');
+    const token = code.replace(/\D/g, '');
+    if (!email.trim()) return onError('Type your email first.');
+    if (token.length < 6) return onError('Type the 6-digit code from the sign-in email.');
+    setBusy(true);
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'email' });
+    setBusy(false);
+    if (error) {
+      onError(/expired|invalid|token/i.test(error.message)
+        ? 'That code is wrong or has expired. Ask the manager for a new one.'
+        : error.message);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt">
+      <label>Or type the 6-digit code from the sign-in email</label>
+      <input
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        placeholder="123456"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+      />
+      <button className="mt" style={{ width: '100%' }} disabled={busy}>
+        {busy ? 'Checking…' : 'Sign in with code'}
+      </button>
+    </form>
   );
 }
