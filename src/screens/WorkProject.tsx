@@ -31,14 +31,14 @@ export default function WorkProject({ profile }: { profile: Profile }) {
   async function load() {
     if (!id) return;
     try {
-      const [{ data: p }, allTasks, profs, months, { data: links }] = await Promise.all([
-        supabase.from('projects').select('*').eq('id', id).single(),
+      const [workProjects, allTasks, profs, months, { data: links }] = await Promise.all([
+        listProjects('work'),
         listTasks(),
         listProfiles(),
         listProjects('month'),
         supabase.from('project_months').select('month_project_id').eq('project_id', id),
       ]);
-      const proj = p as Project;
+      const proj = workProjects.find((x) => x.id === id) ?? null;
       setProject(proj);
       const ptasks = allTasks.filter((t) => t.work_project_id === id);
       setTasks(ptasks);

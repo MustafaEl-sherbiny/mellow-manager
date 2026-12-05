@@ -334,10 +334,10 @@ function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
           {projectOptions(openWork)}
         </select>
       </span>
-      <span className="cell" data-label="Planned start"><input type="date" title="Planned start" aria-label="Planned start" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} /></span>
-      <span className="cell" data-label="Planned delivery"><input type="date" title="Planned delivery" aria-label="Planned delivery" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} /></span>
-      <span className="cell" data-label="Actual start"><input type="date" title="Actual start" aria-label="Actual start" value={task.actual_start ?? ''} onChange={(e) => update({ actual_start: e.target.value || null })} /></span>
-      <span className="cell" data-label="Actual end"><input type="date" title="Actual end" aria-label="Actual end" value={task.actual_due ?? ''} onChange={(e) => update({ actual_due: e.target.value || null })} /></span>
+      <span className="cell" data-label="Planned start"><input type="date" title="Planned start" aria-label="Planned start" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} /><span className="tiny muted">{task.planned_start ? fmtDate(task.planned_start) : ''}</span></span>
+      <span className="cell" data-label="Planned delivery"><input type="date" title="Planned delivery" aria-label="Planned delivery" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} /><span className="tiny muted">{task.planned_due ? fmtDate(task.planned_due) : ''}</span></span>
+      <span className="cell" data-label="Actual start"><input type="date" title="Actual start" aria-label="Actual start" value={task.actual_start ?? ''} onChange={(e) => update({ actual_start: e.target.value || null })} /><span className="tiny muted">{task.actual_start ? fmtDate(task.actual_start) : ''}</span></span>
+      <span className="cell" data-label="Actual end"><input type="date" title="Actual end" aria-label="Actual end" value={task.actual_due ?? ''} onChange={(e) => update({ actual_due: e.target.value || null })} /><span className="tiny muted">{task.actual_due ? fmtDate(task.actual_due) : ''}</span></span>
       <span className="cell" data-label="Status"><TaskStatusBadge status={task.status} /> {isLate(task) && <LateBadge task={task} />}</span>
       <span className="cell small" data-label="Delay">{daysLate(task) > 0 ? `${daysLate(task)}d` : ''}</span>
       <span className="cell row" data-label="Notes" style={{ gap: 4 }}>
@@ -390,9 +390,11 @@ function NewPlanRow({ month, stage, openWork, onClose, onSaved }: {
         </select>
         <span className="stack"><span className="tiny">Planned start</span>
           <input type="date" title="Planned start" aria-label="Planned start" value={pStart} onChange={(e) => setPStart(e.target.value)} />
+          <span className="tiny muted">{pStart ? fmtDate(pStart) : ''}</span>
         </span>
         <span className="stack"><span className="tiny">Planned delivery</span>
           <input type="date" title="Planned delivery" aria-label="Planned delivery" value={pDue} onChange={(e) => setPDue(e.target.value)} />
+          <span className="tiny muted">{pDue ? fmtDate(pDue) : ''}</span>
         </span>
         <span />
         <span />

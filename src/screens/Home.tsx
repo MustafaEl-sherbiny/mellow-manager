@@ -35,7 +35,8 @@ export default function Home({ profile }: { profile: Profile }) {
   const monthTasks = monthProject ? tasks.filter((t) => t.month_project_id === monthProject.id) : [];
   const monthProjectIds = new Set(monthTasks.map((t) => t.work_project_id).filter(Boolean));
   const done = monthTasks.filter((t) => t.status === 'Done');
-  const late = monthTasks.filter(isLate);
+  // Overdue counts every overdue task, the same set the Overdue page lists.
+  const late = tasks.filter(isLate);
   // "Done this week" counts from this week's Saturday up to today.
   const weekStartIso = weekStartDate(today, 6);
   const doneThisWeek = tasks.filter((t) => t.status === 'Done' && t.actual_due && t.actual_due >= weekStartIso && t.actual_due <= today);

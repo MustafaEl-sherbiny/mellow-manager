@@ -46,7 +46,7 @@ export default function Week({ profile }: { profile: Profile }) {
       {view === 'list' ? (
         weekTasks.map((t) => <TaskRow key={t.id} task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />)
       ) : (
-        <div className="grid cols4">
+        <div className="weekboard">
           {days.map((d) => (
             <div key={d}>
               <h3>{fmtDate(d)}</h3>

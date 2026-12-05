@@ -27,7 +27,7 @@ export default function Overdue({ profile }: { profile: Profile }) {
       {late.length === 0 && <EmptyNote>Nothing is overdue. 🎉</EmptyNote>}
       {late.map((t) => (
         <div key={t.id} className="row">
-          <span className="badge late">{overdueDays(t)} days late</span>
+          <span className="badge late">{overdueDays(t)} {overdueDays(t) === 1 ? 'day' : 'days'} overdue</span>
           <div className="grow">
             <TaskRow task={t} onOpen={() => t.work_project_id && navigate(`/projects/${t.work_project_id}`)} />
           </div>
