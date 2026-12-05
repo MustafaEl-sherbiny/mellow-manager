@@ -224,6 +224,25 @@ function MonthBlock({ month, tasks, sections, openWork, isAdmin, navigate, onCha
                 onRenameStage={() => onRenameStage(section, stage)} onRemoveStage={() => onRemoveStage(stage)}
               />
             ))}
+            {/* Rows saved without a stage (or with a stage this section no longer
+                has) get their own group, so they are never invisible. */}
+            {section.stages.length > 0 && (() => {
+              const names = new Set(section.stages.map((st) => st.name));
+              const unstaged = blockTasks.filter((t) => !t.stage || !names.has(t.stage));
+              return (
+                <div className="planstage">
+                  <header className="row" style={{ gap: 6 }}>
+                    <span className="grow">No stage</span>
+                  </header>
+                  <PlanHead />
+                  {unstaged.length === 0 && <div className="small muted" style={{ padding: '4px 12px' }}>No rows yet.</div>}
+                  {unstaged.map((t) => (
+                    <PlanRow key={t.id} task={t} openWork={openWork.filter((p) => p.section_id === section.id)}
+                      isAdmin={isAdmin} navigate={navigate} onChanged={onChanged} />
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         );
       })}

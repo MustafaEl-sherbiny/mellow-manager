@@ -388,6 +388,7 @@ export function TaskModal({ profile, project, task, people, monthProjects, linke
     setBusy(true); setError('');
     try {
       if (!monthId) throw new Error('Link the project to a month first (Linked months).');
+      if (stages.length > 0 && !stage) throw new Error('Choose a stage for this task.');
       if (pStart && pDue && pStart > pDue) throw new Error('Planned start cannot be after planned delivery.');
       const payload = {
         title: title.trim(), stage: stage || null,
@@ -424,7 +425,7 @@ export function TaskModal({ profile, project, task, people, monthProjects, linke
         {stages.length > 0 && (
           <>
             <label>Stage</label>
-            <select value={stage} onChange={(e) => setStage(e.target.value)}>
+            <select value={stage} onChange={(e) => setStage(e.target.value)} required>
               {stages.map((s) => <option key={s}>{s}</option>)}
             </select>
           </>
@@ -435,8 +436,10 @@ export function TaskModal({ profile, project, task, people, monthProjects, linke
           {people.map((p) => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}
         </select>
         <div className="row">
-          <div className="grow"><label>Planned start</label><input type="date" value={pStart} onChange={(e) => setPStart(e.target.value)} /></div>
-          <div className="grow"><label>Planned delivery</label><input type="date" value={pDue} onChange={(e) => setPDue(e.target.value)} /></div>
+          <div className="grow"><label>Planned start</label><input type="date" value={pStart} onChange={(e) => setPStart(e.target.value)} />
+            <span className="tiny muted">{pStart ? fmtDate(pStart) : ''}</span></div>
+          <div className="grow"><label>Planned delivery</label><input type="date" value={pDue} onChange={(e) => setPDue(e.target.value)} />
+            <span className="tiny muted">{pDue ? fmtDate(pDue) : ''}</span></div>
         </div>
         <div className="row">
           <div className="grow"><label>Priority</label>
