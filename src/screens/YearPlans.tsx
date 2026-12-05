@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { listProjects, listTasks, errMsg, delayDays, projectedFinish, isLate } from '../lib/api';
+import { listProjects, listTasks, errMsg, delayDays, overdueDays, projectedFinish, isLate } from '../lib/api';
 import { fmtDate } from '../lib/dates';
 import { TaskStatusBadge, LateBadge, EmptyNote, Modal } from '../components/ui';
 import type { Profile, Project, Task, YearPlan, ContentType } from '../lib/types';
@@ -119,6 +119,7 @@ function MonthBlock({ month, tasks, openWork, isAdmin, navigate, onChanged }: {
       {CONTENT_BLOCKS.map((block) => (
         <div key={block.type} className="planblock mt">
           <header>{block.label}</header>
+          <PlanHead />
           {STAGES[block.type].map((stage) => (
             <StageRows
               key={stage} month={month} block={block.type} stage={stage}
@@ -158,6 +159,29 @@ function StageRows({ month, block, stage, rows, openWork, isAdmin, navigate, onC
   );
 }
 
+// Days late against the plan: after delivery it is actual minus planned, and
+// while the row is still open it is how far past the planned delivery it is.
+function daysLate(t: Task): number {
+  return delayDays(t) || overdueDays(t);
+}
+
+// Column labels for the plan rows: without them the date fields are just
+// unlabelled inputs, which is what made the plan unreadable.
+function PlanHead() {
+  return (
+    <div className="planhead" aria-hidden="true">
+      <span>Work</span>
+      <span>Planned start</span>
+      <span>Planned delivery</span>
+      <span>Actual start</span>
+      <span>Actual end</span>
+      <span>Status</span>
+      <span>Delay</span>
+      <span>Notes</span>
+    </div>
+  );
+}
+
 function projectOptions(openWork: Project[]) {
   return openWork.map((p) => <option key={p.id} value={p.id}>{p.name}</option>);
 }
@@ -186,7 +210,7 @@ function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
         <span className="small">{fmtDate(task.actual_start)}</span>
         <span className="small">{fmtDate(task.actual_due)}</span>
         <span><TaskStatusBadge status={task.status} /> <LateBadge task={task} /></span>
-        <span className="small">{delayDays(task) > 0 ? `${delayDays(task)}d` : ''}</span>
+        <span className="small">{daysLate(task) > 0 ? `${daysLate(task)}d` : ''}</span>
         <span className="small muted">{task.notes ?? ''} {projectedFinish(task) ? `· due ${fmtDate(projectedFinish(task))}` : ''}</span>
       </div>
     );
@@ -201,12 +225,12 @@ function PlanRow({ task, openWork, isAdmin, navigate, onChanged }: {
         )}
         {projectOptions(openWork)}
       </select>
-      <input type="date" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} />
-      <input type="date" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} />
-      <input type="date" value={task.actual_start ?? ''} onChange={(e) => update({ actual_start: e.target.value || null })} />
-      <input type="date" value={task.actual_due ?? ''} onChange={(e) => update({ actual_due: e.target.value || null })} />
+      <input type="date" title="Planned start" aria-label="Planned start" value={task.planned_start ?? ''} onChange={(e) => update({ planned_start: e.target.value || null })} />
+      <input type="date" title="Planned delivery" aria-label="Planned delivery" value={task.planned_due ?? ''} onChange={(e) => update({ planned_due: e.target.value || null })} />
+      <input type="date" title="Actual start" aria-label="Actual start" value={task.actual_start ?? ''} onChange={(e) => update({ actual_start: e.target.value || null })} />
+      <input type="date" title="Actual end" aria-label="Actual end" value={task.actual_due ?? ''} onChange={(e) => update({ actual_due: e.target.value || null })} />
       <span><TaskStatusBadge status={task.status} /> {isLate(task) && <LateBadge task={task} />}</span>
-      <span className="small">{delayDays(task) > 0 ? `${delayDays(task)}d` : ''}</span>
+      <span className="small">{daysLate(task) > 0 ? `${daysLate(task)}d` : ''}</span>
       <span className="row" style={{ gap: 4 }}>
         <input value={task.notes ?? ''} placeholder="Notes" onChange={(e) => update({ notes: e.target.value || null })} />
         <button className="small danger" title="Remove row" onClick={async () => {
@@ -249,21 +273,24 @@ function NewPlanRow({ month, stage, openWork, onClose, onSaved }: {
   }
 
   return (
-    <div className="planrow" style={{ background: 'var(--color-info-bg)' }}>
-      <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-        <option value="">Choose project…</option>
-        {projectOptions(openWork)}
-      </select>
-      <input type="date" value={pStart} onChange={(e) => setPStart(e.target.value)} />
-      <input type="date" value={pDue} onChange={(e) => setPDue(e.target.value)} />
-      <span />
-      <span />
-      <span className="small muted">{error || ' '}</span>
-      <span />
-      <span className="row" style={{ gap: 4 }}>
-        <button className="small primary" disabled={busy} onClick={save}>{busy ? '…' : 'Add'}</button>
-        <button className="small" onClick={onClose}>Cancel</button>
-      </span>
-    </div>
+    <>
+      <div className="planrow" style={{ background: 'var(--color-info-bg)' }}>
+        <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <option value="">Choose project…</option>
+          {projectOptions(openWork)}
+        </select>
+        <input type="date" title="Planned start" aria-label="Planned start" value={pStart} onChange={(e) => setPStart(e.target.value)} />
+        <input type="date" title="Planned delivery" aria-label="Planned delivery" value={pDue} onChange={(e) => setPDue(e.target.value)} />
+        <span />
+        <span />
+        <span><TaskStatusBadge status="Idea" /></span>
+        <span />
+        <span className="row" style={{ gap: 4 }}>
+          <button className="small primary" disabled={busy} onClick={save}>{busy ? '…' : 'Add'}</button>
+          <button className="small" onClick={onClose}>Cancel</button>
+        </span>
+      </div>
+      {error && <div className="small" style={{ color: 'var(--color-danger)', padding: '4px 12px 6px' }}>{error}</div>}
+    </>
   );
 }
