@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../lib/types';
+import mark from '../assets/mellow-mark.svg';
 
 export default function Layout({ profile }: { profile: Profile }) {
   const navigate = useNavigate();
@@ -30,7 +31,10 @@ export default function Layout({ profile }: { profile: Profile }) {
     <div>
       <nav className="nav">
         <div className="nav-inner">
-          <NavLink to="/" className="brand">Mellow</NavLink>
+          <NavLink to="/" className="brand">
+            <img src={mark} alt="" className="brand-mark" />
+            Mellow
+          </NavLink>
           <NavLink to="/" end className="navlink">Home</NavLink>
           <NavLink to="/projects" className="navlink">Projects</NavLink>
           <NavLink to="/plans" className="navlink">Plan</NavLink>

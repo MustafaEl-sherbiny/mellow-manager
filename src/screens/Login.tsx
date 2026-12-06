@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { listJobTitles, listResponsibilities, errMsg } from '../lib/api';
 import type { JobTitle, Responsibility } from '../lib/types';
+import logo from '../assets/mellow-logo.svg';
 
 type Mode = 'login' | 'create';
 type Step = 'form' | 'sent';
@@ -65,7 +66,7 @@ export default function Login() {
 
   return (
     <div className="authwrap">
-      <div className="brand-big">Mellow</div>
+      <img src={logo} alt="Mellow" className="brand-logo" />
       <div className="card">
         {step === 'form' ? (
           <>
