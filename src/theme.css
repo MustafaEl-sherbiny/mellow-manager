@@ -22,10 +22,15 @@
   --color-text: var(--brand-ink);
   --color-text-dim: #5a6072;
 
-  --color-primary: var(--brand-pink);      /* fills: buttons, bars, dots, underlines */
-  --color-primary-text: var(--brand-ink);  /* ink on pink, not white: white on pink is 2.2:1 */
-  --color-primary-ink: #b8336f;            /* the same pink darkened for text on light surfaces */
-  --color-accent: var(--brand-blue);
+  /* Blue is primary, green second; pink and yellow are accents only. */
+  --color-primary: var(--brand-blue);      /* fills: main buttons, bars, nav underline */
+  --color-primary-text: var(--brand-ink);  /* ink on blue: white on #5eb1ea is 2.6:1 */
+  --color-primary-ink: #1b6fa8;            /* blue darkened for text and links on cream */
+  --color-secondary: var(--brand-green);   /* second brand colour: progress, done states */
+  --color-secondary-ink: #2f7d3f;
+  --color-accent: var(--brand-pink);       /* accent only: highlights, badges, one button */
+  --color-accent-ink: #b8336f;
+  --color-highlight: var(--brand-yellow);  /* accent only: the lateness pill */
 
   --color-danger: #c0392b;
   --color-danger-bg: #fdebee;
@@ -134,7 +139,7 @@ h3 { font-size: 15px; margin: 14px 0 8px; }
 .badge.ready { background: #e3eefb; color: var(--status-ready); }
 .badge.progress { background: var(--color-warn-bg); color: var(--status-progress); }
 .badge.done { background: var(--color-success-bg); color: var(--status-done); }
-.badge.late { background: var(--color-danger-bg); color: var(--color-danger); }
+.badge.late { background: var(--color-highlight); color: var(--brand-ink); }
 .badge.neutral { background: #ececf0; color: var(--color-text-dim); }
 .badge.proposed { background: #f0e6f6; color: #7d3c98; }
 .badge.planned { background: #e3eefb; color: var(--status-ready); }
@@ -146,7 +151,7 @@ h3 { font-size: 15px; margin: 14px 0 8px; }
 .badge.suspended, .badge.rejected, .badge.cancelledacct { background: var(--color-danger-bg); color: var(--color-danger); }
 
 .progressbar { height: 8px; background: #ececf0; border-radius: 999px; overflow: hidden; }
-.progressbar > div { height: 100%; background: var(--color-primary); }
+.progressbar > div { height: 100%; background: var(--color-secondary); }
 
 .tablewrap { overflow-x: auto; }
 table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -207,7 +212,7 @@ table.data tr.clickable:hover { background: #fafafc; }
 
 .notif { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
 .notif.unread { font-weight: 600; }
-.notif .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-primary); margin-top: 6px; flex: none; }
+.notif .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-accent); margin-top: 6px; flex: none; }
 .notif.read .dot { background: transparent; }
 
 .error-box { background: var(--color-danger-bg); color: var(--color-danger); padding: 10px 12px; border-radius: var(--radius-sm); margin: 10px 0; }
@@ -230,5 +235,5 @@ table.data tr.clickable:hover { background: #fafafc; }
   .nav a.navlink { padding: 10px 7px; font-size: 13px; }
 }
 
-.brand-mark { height: 26px; width: auto; display: block; }
+.brand-wordmark { height: 30px; width: auto; display: block; }
 .nav a.brand { display: flex; align-items: center; gap: 8px; }
